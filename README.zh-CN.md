@@ -4,7 +4,7 @@
 
 <img src="docs/assets/horizon.jpg" width="100%" alt="晨光穿过双峰，红蓝光轨交汇于云海之上">
 
-<img src="launcher/icon/icon.png" width="60" alt="XC3">
+<img src="docs/assets/xc3.svg" width="224" alt="XC3">
 
 # Xenoblade Chronicles 3 · Nintendo Switch 2 Edition
 

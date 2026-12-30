@@ -4,7 +4,7 @@
 
 <img src="docs/assets/horizon.jpg" width="100%" alt="Red and blue trails meet above a sea of clouds at dawn">
 
-<img src="launcher/icon/icon.png" width="60" alt="XC3">
+<img src="docs/assets/xc3.svg" width="224" alt="XC3">
 
 # Xenoblade Chronicles 3 · Nintendo Switch 2 Edition
 
