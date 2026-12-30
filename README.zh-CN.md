@@ -10,10 +10,7 @@
 
 **将 ARM64 程序提前编译为 Windows 原生程序。**
 
-![Windows x64](https://img.shields.io/badge/Windows-x64-176798?style=flat-square)
-![Vulkan](https://img.shields.io/badge/Vulkan-1.3-b22449?style=flat-square)
-![ARM64](https://img.shields.io/badge/ARM64-Static_Recompilation-17556b?style=flat-square)
-[![GPL](https://img.shields.io/badge/License-GPL--3.0--or--later-405471?style=flat-square)](LICENSE)
+`Windows x64` · `Vulkan 1.3` · `ARM64 → C++` · [`GPL-3.0-or-later`](LICENSE)
 
 [快速开始](#快速开始) · [技术架构](#技术架构) · [开发路线](#开发路线) · [兼容性](docs/COMPATIBILITY.md)
 
@@ -46,7 +43,7 @@
 
 ## 技术架构
 
-![本地编译与渲染流程](docs/assets/pipeline.svg)
+<img src="docs/assets/pipeline.svg" width="100%" alt="本地编译与渲染流程">
 
 - **编译** · nxrecomp 将 ARM64 NSO 模块转译为 C++，Zig 在本机编译并链接生成 `xc3_boot.exe`。
 - **运行时** · `xc3_rt.dll` 通过 NXRT 提供输入、文件和音频服务。图形层将 NVN 指令映射到 Vulkan 1.3，使用本地翻译的 SPIR-V 着色器。

@@ -10,10 +10,7 @@
 
 **From ARM64 to native Windows. Recompiled ahead of time.**
 
-![Windows x64](https://img.shields.io/badge/Windows-x64-176798?style=flat-square)
-![Vulkan](https://img.shields.io/badge/Vulkan-1.3-b22449?style=flat-square)
-![ARM64](https://img.shields.io/badge/ARM64-Static_Recompilation-17556b?style=flat-square)
-[![GPL](https://img.shields.io/badge/License-GPL--3.0--or--later-405471?style=flat-square)](LICENSE)
+`Windows x64` · `Vulkan 1.3` · `ARM64 → C++` · [`GPL-3.0-or-later`](LICENSE)
 
 [Getting started](#getting-started) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Compatibility](docs/COMPATIBILITY.md)
 
@@ -46,7 +43,7 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 
 ## Architecture
 
-![Local build and rendering paths](docs/assets/pipeline.svg)
+<img src="docs/assets/pipeline.svg" width="100%" alt="Local build and rendering paths">
 
 - **Build** · nxrecomp lifts ARM64 NSO modules to C++. Zig compiles and links them into `xc3_boot.exe` locally.
 - **Runtime** · `xc3_rt.dll` supplies NXRT services for input, storage and audio. The graphics layer maps NVN commands to Vulkan 1.3 and uses locally translated SPIR-V shaders.
