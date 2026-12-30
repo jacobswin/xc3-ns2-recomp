@@ -13,8 +13,8 @@ namespace xc3::prompts {
 // Provide the guest main module base address so battle state (GfGameBattle::isBattle) can be read safely.
 void set_main_base(uint64_t main_base);
 
-// Publish the active controller kind from LiveInput (matches nxrt::input::PadKind: 0=Other, 1=Xbox, 2=PlayStation, 3=Switch, -1=none).
-void note_pad_kind(int pad_kind);
+// SDL instance id, zero after disconnect.
+void note_pad_id(uint32_t id);
 
 // True once tick() has run at least once (false in headless runs or before the first HUD frame).
 bool is_active();

@@ -27,6 +27,7 @@
 #include "nxrt/frame_limiter.h"
 #include "nxrt/game.h"
 #include "nxrt/input_source.h"
+#include "nxrt/input.h"
 #include "nxrt/lowlat.h"
 #include "nxrt/nvn_backend.h"
 #include "nvn/nvn_mirror_cap.h"
@@ -1523,6 +1524,36 @@ void tab_controls(UiHost& host, const LiveStatus& live, Page& p, float bottom_h)
 
     pane_begin("tab_controls", bottom_h);
 
+    // Draw connected devices independently of the selected prompt override.
+    nxrt::input::GamepadInfo devices[8]{};
+    const auto count = nxrt::input::gamepad_list(devices, 8);
+    for (size_t i = 0; i < count; ++i) {
+        const auto& device = devices[i];
+        const bool ps = device.kind == nxrt::input::PadKind::PlayStation;
+        const bool sw = device.kind == nxrt::input::PadKind::Switch;
+        const auto pos = ImGui::GetCursorScreenPos();
+        auto point = [&](float x, float y) { return ImVec2(pos.x + px(x), pos.y + px(y)); };
+        auto* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(point(0,4), point(154,69), IM_COL32(32,55,68,255), px(26));
+        dl->AddCircleFilled(point(28,ps?50:26),px(10),IM_COL32(12,22,30,255));
+        dl->AddCircleFilled(point(92,50),px(10),IM_COL32(12,22,30,255));
+        dl->AddText(point(22,ps?10:39),IM_COL32_WHITE,"+");
+        if (ps) dl->AddRect(point(52,10),point(95,32),IM_COL32_WHITE,px(4));
+        const auto ink = IM_COL32(129,238,213,255);
+        if (ps) {
+            dl->AddCircle(point(139,32),px(5),ink);
+            dl->AddRect(point(103,27),point(113,37),ink);
+            dl->AddTriangle(point(124,10),point(118,21),point(130,21),ink);
+        } else {
+            dl->AddText(point(134,22),ink,sw?"A":"B");
+            dl->AddText(point(103,22),ink,sw?"Y":"X");
+            dl->AddText(point(118,7),ink,sw?"X":"Y");
+        }
+        dl->AddText(point(118,39),ink,ps?"X":sw?"B":"A");
+        ImGui::Dummy(ImVec2(px(160),px(75)));
+        ImGui::SameLine();
+        ImGui::TextUnformatted(device.name);
+    }
     card_group("手柄参数设置 (实时生效)", "Gamepad Tuning (Live)");
     {
         static const char* const kPromptZh[] = {"自动识别 (推荐)", "任天堂 Switch", "微软 Xbox", "索尼 PlayStation", "键盘鼠标"};

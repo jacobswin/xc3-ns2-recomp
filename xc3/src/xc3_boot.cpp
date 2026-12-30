@@ -62,6 +62,7 @@
 #include "xc3_party_overlay.h"
 #include "xc3_party_switch.h"
 #include "xc3_prompts.h"
+#include "active_pad.h"
 #include "voice/xc3_voice_overlay.h"
 
 #include "play_types.h"
@@ -797,13 +798,13 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
     // gamepad: play mode pumps SDL's event queue on the window-owning main thread (play.cpp keyboard_service),
     // which keeps pad discovery and state fresh without cross-thread SDL_PollEvent races.
     const nxrt::play::LivePadConfig pcfg = nxrt::play::live_pad_config();
-    const bool confirm_swap = xc3::prompts::swap_confirm_active();
+
     int px = 0, py = 0, prx = 0, pry = 0;
     uint64_t pb = 0;
     uint8_t phys_face = 0;   // physical face positions: bit0=south(Xbox A/Sw B), bit1=east(Xbox B/Sw A), bit2=west(Xbox X/Sw Y), bit3=north(Xbox Y/Sw X)
     uint32_t raw_buttons = 0;   // the SDL button mask as the pads report it (XC3_PAD_DEBUG)
     uint32_t raw_unmapped = 0;  // the device's own mask, before SDL's gamepad mapping
-    if (nxrt::input::gamepad_count()) {
+    {
         // SDL hands a pad that went away and came back a NEW instance id (a power-save drop, a Bluetooth hiccup, the
         // window losing the foreground and getting it again: the log shows "gamepad 3 added ... removed ... gamepad 4
         // added ..."). A cached id nothing answers to means no pad input for the rest of the run, which reads as "the
@@ -814,18 +815,21 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
         // (and similar software) installs an "XBOX Synthetic Gamepad" that enumerates BEFORE the real pad and answers
         // every poll with zeros - taking list[0] then reads as "the controller is dead" while it is perfectly fine
         // (HANDOVER 40.43). Merging also survives SDL handing a re-attached pad a new instance id.
-        static int last_active_kind = -1;
+        static xc3::ActivePad selector;
+        xc3::PadSample samples[8]{};
+        nxrt::platform::GamepadRaw states[8]{};
+        for (size_t i=0; i<n; ++i) {
+            if (nxrt::platform::gamepad_poll(list[i].id, &states[i]))
+                samples[i] = xc3::sample_pad(list[i].id, states[i], pcfg.stick_deadzone, pcfg.right_deadzone);
+        }
+        xc3::prompts::note_pad_id(selector.update(samples));
+        const bool confirm_swap = xc3::prompts::swap_confirm_active();
         static bool prev_south = false, prev_east = false;
         static bool south_swap_latch = false, east_swap_latch = false;
         bool any_south = false, any_east = false;
-        int fallback_kind = -1;
-        bool last_present = false;
         for (size_t i = 0; i < n; ++i) {
-            nxrt::platform::GamepadRaw raw;
-            if (!nxrt::platform::gamepad_poll(list[i].id, &raw)) continue;
-            const int cur_kind = static_cast<int>(list[i].kind);
-            if (cur_kind == last_active_kind) last_present = true;
-            if (fallback_kind < 0 || (fallback_kind == 0 && cur_kind > 0)) fallback_kind = cur_kind;
+            if (!samples[i].id) continue;
+            const auto& raw = states[i];
             // SDL's gamepad mapping can report axes but no buttons at all (a synthetic pad, or a device it has no mapping for):
             // then the unmapped mask is the only thing left, so fall back to it (HANDOVER 86.11). The bit positions differ:
             // SDL's gamepad order has BACK 4 / START 6 / LB 9 / RB 10 / L3 7 / R3 8, a device's own order is the HID one
@@ -834,11 +838,6 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
             const bool raw_mode = (m == 0 && raw.raw_buttons != 0);
             raw_buttons |= raw_mode ? raw.raw_buttons : m;
             raw_unmapped |= raw.raw_buttons;
-            const bool pad_active = (m != 0 || raw.raw_buttons != 0 ||
-                                     std::abs(raw.axes[0]) > 6000 || std::abs(raw.axes[1]) > 6000 ||
-                                     std::abs(raw.axes[2]) > 6000 || std::abs(raw.axes[3]) > 6000 ||
-                                     raw.axes[4] > 8000 || raw.axes[5] > 8000);
-            if (pad_active) { last_active_kind = cur_kind; last_present = true; }
             auto has = [&](int bit) { return (m >> bit) & 1u; };
             auto hasr = [&](int bit) { return (raw.raw_buttons >> bit) & 1u; };
             // Face mapping, the same answer the button icons use (xc3::prompts::swap_confirm_active):
@@ -900,8 +899,7 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
         }
         prev_south = any_south;
         prev_east = any_east;
-        if (!last_present) last_active_kind = -1;
-        xc3::prompts::note_pad_kind(last_active_kind >= 0 ? last_active_kind : fallback_kind);
+
         // What the pad reports, before anything is applied: the F1 calibration shows it and stores the rest position.
         nxrt::play::publish_raw_left_stick(static_cast<float>(px) / 32767.0f, static_cast<float>(py) / 32767.0f);
         // A worn stick rests off zero, and a radial dead zone cannot fix that: it removes the small signal but the axis
