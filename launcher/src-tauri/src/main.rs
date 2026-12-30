@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Launcher for the Xenoblade Chronicles 3 recomp (xc3_boot.exe). It reads the player's own .nup, runs the
 //! package's setup engine on this PC (recompiles the game code, translates the shaders), writes nxrt.ini in the install folder and
-//! starts the game. It ships no game files and never contacts a server except to download the upscaler DLLs the player asks for.
+//! starts the game. It ships no game files. Network features include release checks and optional upscaler downloads.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cpu;
 mod dump;
 mod fsr;
 mod ini;
+mod library;
+mod updater;
 mod locale;
 mod play;
 mod settings;
@@ -37,6 +39,7 @@ struct Config {
     /// Build processes. 0: one fewer than the CPU threads.
     jobs: u32,
     minimize_on_play: bool,
+    backup_on_play: bool,
     /// Linux: the command that starts xc3_boot.exe (Wine or Proton, e.g. `umu-run` or `wine`). Empty: Steam's own Proton if it is
     /// installed, else umu-run, else wine. Unused on Windows.
     runner: String,
@@ -596,6 +599,55 @@ fn save_dump(app: AppHandle, path: String) -> Result<dump::DumpReport, String> {
     Ok(report)
 }
 
+// Serialize file operations with game and setup startup. Never accept a source path from the webview.
+static FILE_ACCESS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn idle(app: &AppHandle) -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    let guard = FILE_ACCESS.try_lock().map_err(|_| "Another operation is in progress.")?;
+    if app.state::<play::PlayState>().0.lock().unwrap().state == "running"
+        || app.state::<Arc<setup::Shared>>().progress.lock().unwrap().state == "running" {
+        return Err("Close the game and finish setup first.".into());
+    }
+    Ok(guard)
+}
+
+#[tauri::command]
+async fn manage_library(app: AppHandle, action: String, name: Option<String>, original: Option<String>, text: Option<String>) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = match action.as_str() {
+            "import_save" | "import_mod" => {
+                let prompt = if action == "import_mod" { "Choose a mod folder containing romfs" } else { "Choose a save folder to copy into backups" };
+                let Some(folder) = app.dialog().file().set_title(prompt).blocking_pick_folder() else {return Ok(json!(null))};
+                Some(folder.into_path().map_err(|e|e.to_string())?)
+            }
+            _ => None,
+        };
+        let _guard = idle(&app)?;
+        let cfg = load_config(&app);
+        let dir = game_dir_of(&cfg, &need_repo(&cfg)?);
+        let name = name.as_deref().unwrap_or_default();
+        let run = || -> std::io::Result<serde_json::Value> {
+            match action.as_str() {
+                "backups" => return Ok(json!(library::backups(&dir)?)),
+                "mods" => return Ok(json!(library::mods(&dir)?)),
+                "backup" | "import_save" => library::backup(&dir,source.as_deref(),false)?,
+                "restore" => library::restore(&dir,name)?,
+                "import_mod" => library::import_mod(&dir,source.as_deref().unwrap())?,
+                "up" | "down" | "enable" | "disable" => {
+                    library::snapshot_ini(&dir, "nxrt.ini")?;
+                    library::change(&dir,name,&action)?;
+                },
+                "read" => return Ok(json!(library::read_ini(&dir,name)?)),
+                "edit" => library::edit(&dir,name,original.as_deref().unwrap_or_default(),text.as_deref().unwrap_or_default())?,
+                _ => return Err(std::io::Error::other("Unknown library command")),
+            }
+            Ok(json!(true))
+        };
+        run().map_err(|e|e.to_string())
+    }).await.map_err(|e|e.to_string())?
+}
+
 #[tauri::command]
 fn read_settings(app: AppHandle) -> Result<settings::SettingsDump, String> {
     let cfg = load_config(&app);
@@ -605,7 +657,14 @@ fn read_settings(app: AppHandle) -> Result<settings::SettingsDump, String> {
 #[tauri::command]
 fn write_settings(app: AppHandle, edits: Vec<settings::Edit>) -> Result<(), String> {
     let cfg = load_config(&app);
-    settings::apply(&game_dir_of(&cfg, &need_repo(&cfg)?), &edits)
+    let _guard = idle(&app)?;
+    let dir = game_dir_of(&cfg, &need_repo(&cfg)?);
+    for (which, file) in [("game","nxrt.ini"), ("controls","controls.ini")] {
+        if edits.iter().any(|e| e.file == which) {
+            library::snapshot_ini(&dir,file).map_err(|e|e.to_string())?;
+        }
+    }
+    settings::apply(&dir, &edits)
 }
 
 /// What one upscaler / frame generation feature finds (Settings): `found` only when every file it needs is in one folder.
@@ -764,6 +823,7 @@ async fn setup_status(app: AppHandle) -> SetupStatus {
 
 #[tauri::command]
 fn start_setup(app: AppHandle, state: State<Arc<setup::Shared>>) -> Result<(), String> {
+    let _guard = idle(&app)?;
     if let Some(why) = cpu::check() {
         return Err(why);
     }
@@ -806,9 +866,7 @@ fn play(app: AppHandle) -> Result<(), String> {
 }
 
 fn start_play(app: &AppHandle, close_on_exit: bool) -> Result<(), String> {
-    if app.state::<Arc<setup::Shared>>().progress.lock().unwrap().state == "running" {
-        return Err("Setup is running. Wait for it or pause it first.".into());
-    }
+    let _guard = idle(app)?;
     let cfg = load_config(app);
     let p = paths(&cfg)?;
     if !setup::complete(&p) {
@@ -821,6 +879,9 @@ fn start_play(app: &AppHandle, close_on_exit: bool) -> Result<(), String> {
             });
         }
         return Err("Setup is not finished: open Setup and press Set up.".into());
+    }
+    if cfg.backup_on_play {
+        library::backup(&p.game_dir, None, true).map_err(|e|format!("Could not back up saves: {e}"))?;
     }
     settings::ensure_play_paths(&p.game_dir, &p)?;
     play::start(app, &p, &exe_dir(), cfg.minimize_on_play, &cfg.runner, close_on_exit)
@@ -1027,6 +1088,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            manage_library,
+            updater::launcher_update,
             get_config,
             save_config,
             get_overview,

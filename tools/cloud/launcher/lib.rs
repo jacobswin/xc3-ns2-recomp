@@ -12,3 +12,5 @@ mod settings;
 #[path = "../../../launcher/src-tauri/src/setup.rs"]
 mod setup;
 use setup::exe_dir;
+#[path = "../../../launcher/src-tauri/src/library.rs"]
+mod library;

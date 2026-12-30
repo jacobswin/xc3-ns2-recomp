@@ -7,12 +7,18 @@ import { t, initLang } from './i18n.js';
 import * as play from './pages/play.js';
 import * as settings from './pages/settings.js';
 import * as setup from './pages/setup.js';
+import * as library from './pages/library.js';
+import * as updates from './pages/updates.js';
 import * as about from './pages/about.js';
 
 const PAGES = {
   play: { mod: play, key: 'nav.play', icon: 'play' },
   setup: { mod: setup, key: 'nav.setup', icon: 'hammer' },
+  backups: {mod: library, key: 'Save data', icon:'save'},
+  mods: {mod: library, key: 'Mods', icon:'package'},
   settings: { mod: settings, key: 'nav.settings', icon: 'settings' },
+  advanced: {mod: library, key:'Advanced', icon:'terminal'},
+  updates: {mod: updates, key:'Updates', icon:'download'},
   about: { mod: about, key: 'nav.about', icon: 'info' },
 };
 
@@ -38,9 +44,9 @@ const ctx = {
 
 function drawNav() {
   nav.innerHTML =
-    `<div class="brand"><span class="name">${esc(t('brand.name'))}</span></div>` +
+    `<div class="brand"><strong>XC<span>3</span></strong><small>RECOMP</small></div>` +
     Object.entries(PAGES)
-      .map(([id, p]) => `<button class="nav-item ${id === current ? 'active' : ''}" data-page="${id}">${icon(p.icon)}<span class="label">${esc(t(p.key))}</span></button>`)
+      .map(([id, p]) => `<button class="nav-item ${id === current ? 'active' : ''}" aria-label="${esc(t(p.key))}" data-page="${id}">${icon(p.icon)}<span class="label">${esc(t(p.key))}</span></button>`)
       .join('');
   nav.querySelectorAll('[data-page]').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
   refreshIcons();
@@ -79,9 +85,9 @@ async function go(page, opts = {}) {
   drawNav();
   view.scrollTop = 0;
   try {
-    await PAGES[page].mod.render(view, { ...ctx, ...opts });
+    await PAGES[page].mod.render(view, { ...ctx, section: page, ...opts });
   } catch (e) {
-    view.innerHTML = `<div class="page"><div class="banner danger">${icon('circle-x')}<div>${errText(e)}</div></div></div>`;
+    view.innerHTML = `<div class="page"><div class="banner danger">${icon('circle-x')}<div>${esc(errText(e))}</div></div></div>`;
     toast(errText(e), 'error');
   }
   refreshIcons();
@@ -99,7 +105,8 @@ async function boot() {
   await initLang(() => redrawForLang(), cfg.lang);
   drawShell();
   // first run: no game files chosen yet
-  go('setup', { firstRun: !cfg.dump_dir });
+  updates.autoCheck();
+  go(cfg.dump_dir ? 'play' : 'setup', { firstRun: !cfg.dump_dir });
 }
 
 boot();

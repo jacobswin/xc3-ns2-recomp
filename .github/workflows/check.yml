@@ -3,7 +3,7 @@ name: Check
 on:
   pull_request:
   push:
-    branches: [main, cloud/dev, dev/p0-validation]
+    branches: [main, cloud/dev, 'dev/**', 'feature/**']
   workflow_dispatch:
 
 # Read-only token, no secrets, no game data: this workflow only compiles and tests what is in the repository.
@@ -142,6 +142,9 @@ jobs:
           npm ci
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
+      - name: Launcher update policy and rollback
+        shell: pwsh
+        run: ./tools/ci/test-launcher-update.ps1
       - name: Rust tests
         working-directory: launcher/src-tauri
         # Two tests of the update path start helper processes and stay stuck on some Windows setups (seen on a developer PC,

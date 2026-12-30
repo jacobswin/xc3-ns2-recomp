@@ -85,3 +85,44 @@ html.cjk {
     "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
   --font-mono: "Cascadia Mono", Consolas, "Microsoft YaHei UI", "Noto Sans Mono CJK SC", monospace;
 }
+
+/* Dark two-pane desktop configuration surface. */
+:root {
+  color-scheme: dark;
+  --color-bg: #0c1520;
+  --color-surface: #142331;
+  --color-surface-raised: #203647;
+  --color-surface-sunken: #0e1924;
+  --color-border: #2b4153;
+  --color-border-strong: #486579;
+  --color-text: #f2f5f4;
+  --color-text-dim: #b4c5d2;
+  --color-text-faint: #95abbd;
+  --color-accent: #75dfcc;
+  --color-accent-strong: #96f0df;
+  --color-on-accent: #052b2b;
+  --color-focus: #9ee5fa;
+  --color-ok: #79e1a4;
+  --color-danger: #ff9c9c;
+  --color-warn: #f5cc87;
+  --bg-overlay: radial-gradient(ellipse at 80% 0%,#19384a,transparent 65%);
+  --shadow-card: 0 8px 24px #0002;
+}
+#nav { background:#0a141fee; overflow-y:auto; }
+#nav .brand { flex-direction:column; gap:0; align-items:flex-start; margin:4px 0 18px; }
+.brand strong { font:italic bold 42px Georgia,serif; letter-spacing:-3px; }
+.brand strong span { color:#ff586e }
+.brand small, .game-hero small { letter-spacing:.22em; font-size:11px; color:var(--color-accent) }
+.game-hero { padding:32px 24px; border-radius:16px; background:linear-gradient(105deg,#112a39 24%,#12344ad9 66%,#428b9326), repeating-linear-gradient(135deg,#204859 0 2px,transparent 2px 22px); border:1px solid #426176; }
+.game-hero h1 { font:normal 34px Georgia,serif; margin:12px 0; }
+#app .nav-item.active { color:var(--color-accent); box-shadow:inset 3px 0; }
+#app .card[hidden] { display:none; }
+#app .savebar { bottom:0; flex-wrap:wrap; gap:8px; z-index:2; }
+#app .tabs { gap:6px; }
+#app .tabs .btn { padding:7px 10px; }
+#app textarea { display:block; width:100%; min-height:45vh; font:14px/1.6 var(--font-mono); background:var(--color-surface-sunken); color:inherit; padding:16px; margin:14px 0; border:1px solid var(--color-border); }
+@media(max-width:900px) {
+  #nav .brand {padding:0}
+  .brand strong {font-size:24px}
+  .brand small {display:none}
+}

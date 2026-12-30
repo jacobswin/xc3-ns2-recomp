@@ -1,3 +1,4 @@
+import { extraSections } from './fields.js';
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
 import { t, getLang, listLangs, setLang } from '../i18n.js';
 import { fileDetail } from '../rusttext.js';
@@ -74,6 +75,7 @@ const SECTIONS = [
         hint: 'settings.vsyncCap.hint' },
     ],
   },
+  ...extraSections,
   {
     title: 'settings.sec.sound', icon: 'volume-2', file: 'game',
     fields: [
@@ -121,6 +123,7 @@ const SECTIONS = [
       { id: 'repo_dir', type: 'path', label: 'settings.repoDir.label', sec: '', key: 'repo_dir', def: '', placeholder: 'settings.repoDir.placeholder', hint: 'settings.repoDir.hint' },
       { id: 'game_dir', type: 'path', label: 'settings.gameDir.label', sec: '', key: 'game_dir', def: '', placeholder: 'settings.gameDir.placeholder', hint: 'settings.gameDir.hint' },
       { id: 'jobs', type: 'number', label: 'settings.jobs.label', sec: '', key: 'jobs', def: '0', min: 0, max: 256, hint: 'settings.jobs.hint' },
+      { id: 'backup_on_play', type: 'toggle', label: 'Back up default saves before play', sec: '', key: 'backup_on_play', def: '0' },
       { id: 'minimize_on_play', type: 'toggle', label: 'settings.minimizeOnPlay.label', sec: '', key: 'minimize_on_play', def: '0' },
     ],
   },
@@ -136,7 +139,7 @@ const optName = (label) => (String(label).includes('.') ? t(label) : label);
 export async function render(el, ctx) {
   const [cfg, status] = await Promise.all([api('get_config'), api('game_status')]);
   const data = await api('read_settings').catch(() => ({ game_dir: '', game: {}, controls: {}, controls_exists: false }));
-  const files = { game: data.game, controls: data.controls, config: { repo_dir: cfg.repo_dir, game_dir: cfg.game_dir, jobs: String(cfg.jobs || 0), minimize_on_play: cfg.minimize_on_play ? '1' : '0', runner: cfg.runner || '' } };
+  const files = { game: data.game, controls: data.controls, config: { backup_on_play: cfg.backup_on_play ? '1' : '0', repo_dir: cfg.repo_dir, game_dir: cfg.game_dir, jobs: String(cfg.jobs || 0), minimize_on_play: cfg.minimize_on_play ? '1' : '0', runner: cfg.runner || '' } };
   const exists = { game: true, controls: data.controls_exists, config: true };
   const keyOf = (f, k) => (f.file === 'config' ? k : `${f.sec}.${k}`);
   const get = (f, k, def) => files[f.file][keyOf(f, k)] ?? def;
@@ -197,7 +200,7 @@ export async function render(el, ctx) {
     toggle: (f, x) => `<label class="switch"><input type="checkbox" data-f="${f.id}" ${x ? 'checked' : ''} ${dis(f)}>${esc(t(x ? f.onLabel || 'common.on' : f.offLabel || 'common.off'))}</label>`,
     size: (f, x) => `<input type="number" data-f="${f.id}" data-part="w" min="320" max="16384" value="${esc(x.w)}" ${dis(f)}><span class="unit">x</span><input type="number" data-f="${f.id}" data-part="h" min="320" max="16384" value="${esc(x.h)}" ${dis(f)}>`,
     autonum: (f, x) => `<label class="switch"><input type="checkbox" data-f="${f.id}" data-part="auto" ${x.auto ? 'checked' : ''} ${dis(f)}>${esc(optName(f.autoLabel))}</label><input type="number" data-f="${f.id}" data-part="num" min="${f.min}" max="${f.max}" value="${esc(x.num)}" ${x.auto || !exists[f.file] ? 'disabled' : ''}><span class="unit">${esc(optName(f.unit))}</span>`,
-    range: (f, x) => `<input type="range" data-f="${f.id}" min="0" max="100" step="1" value="${x}" ${dis(f)}><span class="unit" data-readout="${f.id}" style="min-width: 3.5ch; text-align: right">${x}${esc(optName(f.unit || '%'))}</span>`,
+    range: (f, x) => `<input type="range" data-f="${f.id}" min="0" max="${f.limit ?? 100}" step="1" value="${x}" ${dis(f)}><span class="unit" data-readout="${f.id}" style="min-width: 3.5ch; text-align: right">${x}${esc(optName(f.unit || '%'))}</span>`,
     text: (f, x) => `<input type="text" data-f="${f.id}" spellcheck="false" placeholder="${esc(f.placeholder ? optName(f.placeholder) : '')}" value="${esc(x)}" ${dis(f)}>`,
     number: (f, x) => `<input type="number" data-f="${f.id}" min="${f.min}" max="${f.max}" value="${esc(x)}" ${dis(f)}>`,
     path: (f, x) => `<input type="text" data-f="${f.id}" spellcheck="false" placeholder="${esc(f.placeholder ? optName(f.placeholder) : '')}" value="${esc(x)}" ${dis(f)}><button class="btn" data-browse="${f.id}" ${dis(f)}>${icon('folder-open')}${esc(t('common.browse'))}</button>`,
@@ -212,6 +215,7 @@ export async function render(el, ctx) {
 
   const barText = (n) => (n ? (n > 1 ? t('common.unsavedMany', { count: n }) : t('common.unsavedOne')) : t('common.noChanges'));
 
+  let tab = 0;
   function draw() {
     const n = dirtyFields().length;
     el.innerHTML = `
@@ -222,16 +226,23 @@ export async function render(el, ctx) {
         </div>
         ${status.state === 'running' ? `<div class="banner warn">${icon('triangle-alert')}<div>${esc(t('settings.gameRunning'))}</div></div>` : ''}
         ${!data.controls_exists ? `<div class="banner info">${icon('info')}<div>${esc(t('settings.noControlsBefore'))}<code>${esc(data.game_dir)}</code>${esc(t('settings.noControlsAfter'))}</div></div>` : ''}
-        ${SECTIONS.map((s) => `<div class="card"><h2>${icon(s.icon)}${esc(t(s.title))}</h2>${s.fields.map((f) => fieldHtml({ ...f, file: s.file })).join('')}</div>`).join('')}
+        <div class="row wrap tabs">${SECTIONS.map((s,i)=>`<button class="btn ${tab===i?'primary':''}" data-tab="${i}">${esc(t(s.title))}</button>`).join('')}</div>
+        ${SECTIONS.map((s,i) => `<div class="card" data-panel="${i}" ${i===tab?'':'hidden'}><h2>${icon(s.icon)}${esc(t(s.title))}</h2>${s.fields.map((f) => fieldHtml({ ...f, file: f.file || s.file })).join('')}</div>`).join('')}
         <div class="savebar">
           <span class="dim">${esc(barText(n))}</span>
           <div class="row">
             <button class="btn quiet" id="revert" ${n ? '' : 'disabled'}>${icon('undo-2')}${esc(t('common.revert'))}</button>
+            <button class="btn" id="save-play">Save &amp; play</button>
             <button class="btn primary" id="save" ${n ? '' : 'disabled'}>${icon('save')}${esc(t('common.save'))}</button>
           </div>
         </div>
       </div>`;
     refreshIcons();
+    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+      tab = Number(b.dataset.tab);
+      el.querySelectorAll('[data-tab]').forEach(n=>n.classList.toggle('primary',n===b));
+      el.querySelectorAll('[data-panel]').forEach(n=>n.hidden=Number(n.dataset.panel)!==tab);
+    });
     bind();
     checkFiles();
   }
@@ -500,7 +511,8 @@ export async function render(el, ctx) {
       for (const f of all) model[f.id] = JSON.parse(orig[f.id]);
       draw();
     });
-    el.querySelector('#save').addEventListener('click', save);
+    el.querySelector('#save').onclick = () => save(false);
+    el.querySelector('#save-play').onclick = () => save(true);
   }
 
   function updateBar() {
@@ -512,13 +524,13 @@ export async function render(el, ctx) {
     bar.querySelector('#revert').disabled = !n;
   }
 
-  async function save() {
+  async function save(launch) {
     const edits = [];
     const cfgNew = { ...cfg };
     for (const f of dirtyFields()) {
       for (const [sec, key, value] of WRITE[f.type](f, model[f.id])) {
         if (f.file === 'config') {
-          cfgNew[key] = key === 'minimize_on_play' ? value === '1' : key === 'jobs' ? parseInt(value, 10) || 0 : key === 'runner' ? String(value).trim() : fwd(value);
+          cfgNew[key] = ['minimize_on_play','backup_on_play'].includes(key) ? value === '1' : key === 'jobs' ? parseInt(value, 10) || 0 : key === 'runner' ? String(value).trim() : fwd(value);
         } else {
           edits.push({ file: f.file, section: sec, key, value });
         }
@@ -528,7 +540,8 @@ export async function render(el, ctx) {
       if (edits.length) await api('write_settings', { edits });
       if (JSON.stringify(cfgNew) !== JSON.stringify(cfg)) await api('save_config', { config: cfgNew });
       toast(t('common.settingsSaved'), 'ok');
-      ctx.go('settings');
+      if (launch) await api('play');
+      ctx.go(launch ? 'play' : 'settings');
     } catch (e) {
       toast(errText(e), 'error');
     }

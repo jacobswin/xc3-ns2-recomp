@@ -59,8 +59,9 @@ export async function render(el, ctx) {
 
     el.innerHTML = `
       <div class="page">
-        <div class="hero">
-          <h1>${esc(t('play.title'))}</h1>
+        <div class="hero game-hero">
+          <small>NINTENDO SWITCH 2 EDITION &nbsp; / &nbsp; v3.0.0</small>
+          <h1>Xenoblade Chronicles 3</h1>
           <p class="dim lead">${esc(t('play.intro'))}</p>
           <p class="faint note">${esc(t('play.footer'))}</p>
         </div>
