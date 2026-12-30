@@ -1,0 +1,5 @@
+# Cloud development (source only)
+
+Use a Linux x86-64 Codex Cloud environment with Python 3.12, Node.js 22.12+ or 24, Git and a C++20 compiler. Set the setup script to `bash tools/cloud/bootstrap.sh` and run `bash tools/cloud/check.sh` after committing changes to an isolated branch. To activate tools in a shell, `source tools/cloud/activate.sh`.
+
+The setup uses project-local, ignored `.xc3-cloud/` and validated wheels and Rust release archives. It does not need secrets or game data. Internet access is needed for initial setup only (PyPI, static.rust-lang.org, registry.npmjs.org); cached dependencies are reused. The original Python, HDR arithmetic and standalone Rust INI/CPU tests plus the Vite frontend build are checked. No game-specific assets, generated game code, keys, saves, shaders or runtime outputs may be uploaded. Preserve the upstream license and source attribution. The actual Windows-only runtime and complete Tauri backend must pass the existing Windows CI and then acceptance on Windows hardware. Cloud checks are not evidence of successful gameplay.

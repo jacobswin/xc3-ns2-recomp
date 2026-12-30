@@ -1,0 +1,6 @@
+capstone==5.0.9
+cmake==4.5.2
+lz4==4.4.5
+ninja==1.13.2
+unicorn==2.1.4
+zstandard==0.26.0

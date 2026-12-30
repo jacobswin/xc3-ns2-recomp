@@ -49,3 +49,6 @@ tools/.venv/
 *.orig
 __pycache__/
 *.pyc
+
+# Local and Codex Cloud toolchains, caches, logs, and test outputs
+/.xc3-cloud/
