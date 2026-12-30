@@ -12,9 +12,14 @@
 **XC3 Recomp** is a work-in-progress static recompilation of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition* **v3.0.0** for Windows x64. The launcher builds a native executable on your PC from your own copy of the game.
 
 <p align="center">
-  <img src="docs/assets/progress.svg" width="420" alt="Cloud checks passed · Windows hardware testing pending"><br>
-  <sub>Cloud checks passed · Windows hardware testing pending</sub>
+  <img src="docs/assets/scene-0.jpg" width="24%" alt="Valley">
+  <img src="docs/assets/scene-1.jpg" width="24%" alt="Desert">
+  <img src="docs/assets/scene-2.jpg" width="24%" alt="Coast">
+  <img src="docs/assets/scene-3.jpg" width="24%" alt="Forest">
 </p>
+<p align="center"><sub>AI-generated concept art · No gameplay captured. You need your own copy of the game.</sub></p>
+
+<p align="center"><img src="docs/assets/progress.svg" width="420" alt="50% overall · P0 validation"></p>
 
 > [!IMPORTANT]
 > **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
@@ -47,6 +52,16 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 </details>
 
 ## Status
+
+| Area | Share | Progress |
+| --- | :---: | :---: |
+| Cloud checks | 20% | ![100%](docs/assets/100pct.svg) |
+| Memory aliasing | 20% | ![50%](docs/assets/50pct.svg) |
+| F1 settings | 20% | ![50%](docs/assets/50pct.svg) |
+| HDR adapter | 20% | ![50%](docs/assets/50pct.svg) |
+| Windows build & launch | 20% | ![0%](docs/assets/0pct.svg) |
+
+[How P0 validation is measured](docs/STATUS.md) · Gameplay completion remains unknown.
 
 Cloud checks covered Python, C++ HDR logic, Rust and the launcher frontend. The upstream project reported reaching the opening sequence with a 60 fps target. This fork still needs a full Windows build and gameplay test.
 

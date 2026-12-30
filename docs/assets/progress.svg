@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="64" viewBox="0 0 480 64"><rect width="480" height="64" rx="10" fill="#101f3a"/>
-<rect x="6" y="50" width="148" height="5" rx="2" fill="#43d6ae"/><text x="80" y="33" font-size="16" font-family="sans-serif" fill="#eff6ff" text-anchor="middle">Cloud checks</text>
-<rect x="166" y="50" width="148" height="5" rx="2" fill="#ffb662"/><text x="240" y="33" font-size="16" font-family="sans-serif" fill="#eff6ff" text-anchor="middle">Windows build</text>
-<rect x="326" y="50" width="148" height="5" rx="2" fill="#71819b"/><text x="400" y="33" font-size="16" font-family="sans-serif" fill="#eff6ff" text-anchor="middle">Gameplay</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="28" viewBox="0 0 420 28">
+  <rect width="420" height="28" fill="#697582"/>
+  <rect width="210" height="28" fill="#53ad54"/>
+  <text x="50%" y="18" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="14" fill="white" stroke="#243b32" stroke-width="1.3" paint-order="stroke">50% overall · P0 validation</text>
 </svg>
