@@ -11,6 +11,8 @@
 
 **XC3 Recomp** is a work-in-progress static recompilation of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition* **v3.0.0** for Windows x64. The launcher builds a native executable on your PC from your own copy of the game.
 
+<p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="Xenoblade Chronicles 3 combat with English HUD (reference screenshot)"></p>
+
 <p align="center"><img src="docs/assets/progress.svg" width="420" alt="60% · documented project milestones"></p>
 
 > [!IMPORTANT]

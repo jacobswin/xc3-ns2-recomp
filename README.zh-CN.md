@@ -11,6 +11,8 @@
 
 **XC3 Recomp** 是开发中的《异度神剑 3 Nintendo Switch 2 Edition》**v3.0.0** 静态转译项目。启动器使用你自己的游戏副本，在本机生成 Windows x64 原生程序。
 
+<p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="异度神剑 3 英文战斗界面参考图"></p>
+
 <p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="项目功能里程碑覆盖率 60%"></p>
 
 > [!IMPORTANT]
