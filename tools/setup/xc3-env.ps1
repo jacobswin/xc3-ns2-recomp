@@ -24,12 +24,12 @@ if (Test-Path $venvPy) { $env:XC3_PYTHON = $venvPy }
 
 # Zig (the release link compiles the lift with it), FFmpeg (movie decoders, avcodec-63 = FFmpeg 9.0) and vcpkg's
 # libvorbis / libvpx (the films' sound and the VP9 films).
-$zig = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter 'zig.zig_*' -ErrorAction SilentlyContinue |
+$zigPackage = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages') -Filter 'zig.zig_*' -ErrorAction SilentlyContinue |
     ForEach-Object { Get-ChildItem $_.FullName -Filter 'zig.exe' -Recurse -ErrorAction SilentlyContinue } | Select-Object -First 1
-if ($zig) { $env:XC3_ZIG = $zig.FullName }
+if (-not $env:XC3_ZIG -and $zigPackage) { $env:XC3_ZIG = $zigPackage.FullName }
 $ffRoot = if ($env:XC3_FFMPEG_ROOT) { $env:XC3_FFMPEG_ROOT } else { Join-Path (Split-Path -Parent $repo) 'ffmpeg' }
 $ff = Get-ChildItem $ffRoot -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
-if ($ff) { $env:NXRT_FFMPEG_DIR = $ff.FullName }
+if (-not $env:NXRT_FFMPEG_DIR -and $ff) { $env:NXRT_FFMPEG_DIR = $ff.FullName }
 # (vcvars sets VCPKG_ROOT to Visual Studio's own vcpkg, which has no libraries installed: look for the library itself.)
 $vcpkgWithLibs = foreach ($v in @($env:XC3_VCPKG_ROOT, $env:VCPKG_ROOT, 'C:\vcpkg')) {
     if ($v -and (Test-Path (Join-Path $v 'installed\x64-windows-static\lib\vorbis.lib'))) { $v; break }
