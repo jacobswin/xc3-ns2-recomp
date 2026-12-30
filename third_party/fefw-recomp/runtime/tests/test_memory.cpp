@@ -702,3 +702,28 @@ NXTEST(alias_range_free_rejects_unrelated_host_mapping) {
     }
     mem::shutdown();
 }
+
+NXTEST(alias_release_rejects_invalid_spans_and_keeps_coalesced_window) {
+    mem::shutdown();
+    auto cleanup = on_scope_exit([] { mem::shutdown(); });
+    CHECK(mem::init());
+    const uint64_t base = mem::alias_base();
+    CHECK(base != 0);
+    if (!base) return;
+    const uint64_t middle = base + kGr;
+    void* const p = mem::alias_reserve(middle, kGr, false, PAGE_READWRITE);
+    CHECK(p != nullptr);
+    if (!p) return;
+    CHECK(!mem::alias_release(middle, 0));
+    CHECK(!mem::alias_release(middle, kPg));
+    CHECK(!mem::alias_release(middle, 0ull - middle));
+    CHECK(!mem::alias_release(middle, 2 * kGr));
+    CHECK(!mem::alias_range_free(middle, kGr));
+    CHECK(mem::alias_release(middle, kGr));
+    CHECK(!mem::alias_release(middle, kGr));
+    CHECK(mem::alias_range_free(base, 3 * kGr));
+    // Replacing the entire span proves the host placeholders also coalesced.
+    void* const whole = mem::alias_reserve(base, 3 * kGr, false, PAGE_READWRITE);
+    CHECK(whole != nullptr);
+    if (whole) CHECK(mem::alias_release(base, 3 * kGr));
+}

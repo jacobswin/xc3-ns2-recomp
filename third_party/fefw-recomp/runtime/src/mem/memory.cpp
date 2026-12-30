@@ -881,26 +881,27 @@ void* alias_reserve(uint64_t addr, uint64_t size, bool write_watch, uint32_t pro
 }
 
 bool alias_release(uint64_t addr, uint64_t size) {
+    // Plain MEM_RELEASE ignores the caller's size. Reject bad spans before either backend can free anything.
+    if (size == 0 || addr + size < addr || addr % kAllocGranularity != 0 || size % kAllocGranularity != 0) return false;
     std::lock_guard lk(g_alias_base_mu);
     if (g_alias_ph_base != 0) {
         const uint64_t ph_base = g_alias_ph_base;
         const uint64_t ph_end = ph_base + kAliasSize;
         const uint64_t end = addr + size;
-        const bool overflow = end < addr;
-        const bool overlaps = size == 0 ? addr >= ph_base && addr < ph_end
-                                        : overflow ? addr < ph_end || end > ph_base : addr < ph_end && end > ph_base;
-        if (overlaps) {
-            if (size == 0 || overflow || addr % kAllocGranularity != 0 || size % kAllocGranularity != 0) {
-                NXLOG_W(kTag, "alias_release %llx (+%llx): invalid range overlapping the alias placeholder window %llx",
-                        static_cast<unsigned long long>(addr), static_cast<unsigned long long>(size),
-                        static_cast<unsigned long long>(ph_base));
-                return false;
-            }
+        if (addr < ph_end && end > ph_base) {
             if (addr < ph_base || end > ph_end) {
                 NXLOG_W(kTag, "alias_release %llx (+%llx): partially overlaps the alias placeholder window %llx",
                         static_cast<unsigned long long>(addr), static_cast<unsigned long long>(size),
                         static_cast<unsigned long long>(ph_base));
                 return false;
+            }
+            // MEM_PRESERVE_PLACEHOLDER would split a free placeholder on a second release.
+            // Reject any overlap before the OS and g_alias_free_ph can disagree.
+            auto next = g_alias_free_ph.lower_bound(addr);
+            if (next != g_alias_free_ph.end() && next->first < end) return false;
+            if (next != g_alias_free_ph.begin()) {
+                const auto prev = std::prev(next);
+                if (prev->first + prev->second > addr) return false;
             }
             if (!VirtualFree(reinterpret_cast<void*>(addr), static_cast<SIZE_T>(size), MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER)) {
                 NXLOG_E(kTag, "alias_release %llx (+%llx): VirtualFree failed, error %lu", static_cast<unsigned long long>(addr),
