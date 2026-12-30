@@ -308,6 +308,28 @@ mod tests {
     }
 
     #[test]
+    fn repeated_play_leaves_f1_settings_and_custom_save_path_alone() {
+        let repo = tmp("repeat-repo");
+        let game = tmp("repeat-game");
+        let p = paths_with(&repo, &game);
+        fs::write(game.join(GAME_INI), "[fs]\r\nsave_dir = custom-save\r\n").unwrap();
+        ensure_play_paths(&game, &p).unwrap();
+        let before = fs::read(game.join(GAME_INI)).unwrap();
+        let controls = b"[hdr]\r\nmode = off\r\n[display]\r\nwidth = 1920\r\nheight = 1200\r\n";
+        fs::write(game.join(CONTROLS_INI), controls).unwrap();
+        ensure_play_paths(&game, &p).unwrap();
+        assert_eq!(fs::read(game.join(CONTROLS_INI)).unwrap(), controls);
+        assert_eq!(fs::read(game.join(GAME_INI)).unwrap(), before);
+        let ini = load(&game.join(GAME_INI)).unwrap();
+        assert_eq!(ini.get("fs", "save_dir").as_deref(), Some("custom-save"));
+        assert_eq!(ini.get("hdr", "mode"), None);
+        assert_eq!(ini.get("gfx", "window_width"), None);
+        assert_eq!(ini.get("gfx", "window_height"), None);
+        let _ = fs::remove_dir_all(&repo);
+        let _ = fs::remove_dir_all(&game);
+    }
+
+    #[test]
     fn ensure_play_paths_preserves_existing_user_keys() {
         let repo = tmp("keep-repo");
         let game = tmp("keep-game");

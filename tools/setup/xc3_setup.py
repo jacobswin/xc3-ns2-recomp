@@ -27,6 +27,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -2724,21 +2725,8 @@ def step_done_package(r, repo, install):
 # The template used to seed keys that the F1 page owns, and nxrt.ini wins over controls.ini (play.cpp merge_env), so
 # the player's choice was replaced on every launch: [hdr] mode = auto pinned HDR (#57), [gfx] window_width/height pinned
 # the window size (#73). New installs no longer get them. An nxrt.ini written by an older template still holds them, so
-# setup drops each one while it still carries exactly the old default - a value the player set is left alone.
+# migrate only unambiguous defaults. A custom resolution may share one dimension with the template.
 SHADOWED_DEFAULTS = (("hdr", "mode", "auto"), ("gfx", "window_width", "1920"), ("gfx", "window_height", "1080"))
-
-
-def _shadowed_key(section, line):
-    body = line.split(";")[0].strip()
-    if "=" not in body:
-        return None
-    name, _, value = body.partition("=")
-    name = name.strip().lower()
-    value = value.strip().strip('"').lower()
-    for sec, key, default in SHADOWED_DEFAULTS:
-        if section == sec and name == key and value == default:
-            return sec + "/" + key
-    return None
 
 
 def seed_pipeline_keys(install, repo):
@@ -2821,25 +2809,43 @@ def unshadow_ini(install):
     ini = install / "nxrt.ini"
     if not ini.is_file():
         return []
-    lines = ini.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+    # Parse like runtime/src/diag/config.cpp, retaining original bytes and line endings.
+    lines = ini.read_bytes().splitlines(keepends=True)
+    defaults = {(sec, key): value for sec, key, value in SHADOWED_DEFAULTS}
+    entries = collections.defaultdict(list)
     section = ""
-    kept = []
-    dropped = []
-    for line in lines:
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            section = stripped[1:-1].strip().lower()
-            kept.append(line)
+    for index, raw in enumerate(lines):
+        line = raw.decode("utf-8", errors="surrogateescape").strip()
+        if line.startswith("[") and "]" in line:
+            section = line[1:line.index("]")].strip().lower()
             continue
-        hit = _shadowed_key(section, line)
-        if hit:
-            dropped.append(hit)
+        key, sep, value = line.partition("=")
+        name = (section, key.strip().lower())
+        if not sep or name not in defaults:
+            continue
+        value = value.strip()
+        if value.startswith('"'):
+            value = value[1:].partition('"')[0]
         else:
-            kept.append(line)
-    if not dropped:
+            value = re.split(r"\s[;#]", value, maxsplit=1)[0].strip()
+        entries[name].append((index, value.lower()))
+
+    drop = {}
+    # The boot window uses both dimensions or neither. Keep ambiguous duplicates.
+    for group in ((("hdr", "mode"),), (("gfx", "window_width"), ("gfx", "window_height"))):
+        if all(len(entries[k]) == 1 and entries[k][0][1] == defaults[k] for k in group):
+            for k in group:
+                drop[entries[k][0][0]] = "/".join(k)
+    if not drop:
         return []
-    ini.write_text("".join(kept), encoding="utf-8", newline="\n")
-    return dropped
+    tmp = tempfile.NamedTemporaryFile(dir=install, delete=False)
+    try:
+        with tmp:
+            tmp.writelines(line for i, line in enumerate(lines) if i not in drop)
+        os.replace(tmp.name, ini)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+    return [drop[i] for i in sorted(drop)]
 
 
 def ini_path_value(value, install):
