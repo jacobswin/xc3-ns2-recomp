@@ -11,14 +11,6 @@
 
 **XC3 Recomp** 是开发中的《异度神剑 3 Nintendo Switch 2 Edition》**v3.0.0** 静态转译项目。启动器使用你自己的游戏副本，在本机生成 Windows x64 原生程序。
 
-<p align="center">
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg" width="24%" alt="标题"></a>
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg" width="24%" alt="野外"></a>
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg" width="24%" alt="队伍菜单"></a>
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg" width="24%" alt="过场"></a>
-</p>
-<p align="center"><sub>截图来源为 <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/tree/72533b04ca074a66cead8dc5f07c834c6032b44f">Danrus1100 / xb3-ru-ai-translate</a>（俄语汉化版），非本项目运行画面。 © Nintendo / MONOLITHSOFT</sub></p>
-
 <p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="项目功能里程碑覆盖率 60%"></p>
 
 > [!IMPORTANT]

@@ -11,14 +11,6 @@
 
 **XC3 Recomp** is a work-in-progress static recompilation of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition* **v3.0.0** for Windows x64. The launcher builds a native executable on your PC from your own copy of the game.
 
-<p align="center">
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg" width="24%" alt="Title"></a>
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg" width="24%" alt="Field"></a>
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg" width="24%" alt="Party menu"></a>
-  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg" width="24%" alt="Cutscene"></a>
-</p>
-<p align="center"><sub>Screenshots from <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/tree/72533b04ca074a66cead8dc5f07c834c6032b44f">Danrus1100 / xb3-ru-ai-translate</a> (Russian fan translation), not captured in this port. © Nintendo / MONOLITHSOFT</sub></p>
-
 <p align="center"><img src="docs/assets/progress.svg" width="420" alt="60% · documented project milestones"></p>
 
 > [!IMPORTANT]
