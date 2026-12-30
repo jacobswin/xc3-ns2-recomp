@@ -1,33 +1,38 @@
-<div align="center">
+<p align="center"><img src="docs/assets/banner.jpg" alt="XC3 · Xenoblade Chronicles 3 — Native PC Recompilation" width="640"></p>
 
-**English** · [简体中文](README.zh-CN.md)
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#status">Status</a> ·
+  <a href="docs/COMPATIBILITY.md">Compatibility</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/jacobswin/xc3-ns2-recomp/issues">Issues</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-<img src="docs/assets/horizon.jpg" width="100%" alt="Red and blue trails meet above a sea of clouds at dawn">
+**XC3 Recomp** is a work-in-progress static recompilation of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition* **v3.0.0** for Windows x64. The launcher builds a native executable on your PC from your own copy of the game.
 
-<img src="docs/assets/xc3.svg" width="224" alt="XC3">
+<p align="center">
+  <img src="docs/assets/progress.svg" width="420" alt="Cloud checks passed · Windows hardware testing pending"><br>
+  <sub>Cloud checks passed · Windows hardware testing pending</sub>
+</p>
 
-# Xenoblade Chronicles 3 · Nintendo Switch 2 Edition
+> [!IMPORTANT]
+> **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
 
-**From ARM64 to native Windows. Recompiled ahead of time.**
+> [!WARNING]
+> This fork has no validated release yet. Windows setup, rendering and gameplay remain unverified.
 
-`Windows x64` · `Vulkan 1.3` · `ARM64 → C++` · [`GPL-3.0-or-later`](LICENSE)
+## Features
 
-[Getting started](#getting-started) · [Architecture](#architecture) · [Roadmap](#roadmap) · [Compatibility](docs/COMPATIBILITY.md)
+- **Build** · nxrecomp lifts ARM64 NSO modules to C++. Zig compiles and links them into `xc3_boot.exe` locally.
+- **Runtime** · `xc3_rt.dll` supplies NXRT services for input, storage and audio. The graphics layer maps NVN commands to Vulkan 1.3 and uses locally translated SPIR-V shaders.
+- **Launcher** · Coordinates setup and launch. Explore [F1 settings](docs/SETTINGS.md) for rendering options, including HDR on compatible displays.
 
-</div>
+## Get started
 
-This independent fork targets **Nintendo Switch 2 Edition v3.0.0**. The launcher prepares a native executable on your PC from your own game dump. The runtime provides system services and renders through Vulkan.
-
-> **P0 · Windows hardware validation pending**
-> Local Cloud checks covered Python, C++ HDR logic, Rust and the launcher frontend. The upstream project reported reaching the opening sequence with a 60 fps target. This fork still needs a full Windows build and gameplay test.
-
-## Getting started
-
-**Players** · Check [hardware compatibility](docs/COMPATIBILITY.md) and the [setup guide](docs/QUICKSTART.md). This fork has no validated release yet. Only trust packages published on [this repository’s Releases page](https://github.com/jacobswin/xc3-ns2-recomp/releases).
+**Players** · Check [hardware compatibility](docs/COMPATIBILITY.md) and the [setup guide](docs/QUICKSTART.md). Only trust packages published on [this repository’s Releases page](https://github.com/jacobswin/xc3-ns2-recomp/releases).
 
 **Developers** · Start with Windows 10/11 x64, Vulkan 1.3, 16 GB or more of RAM and about 60 GB of free space. Follow the [toolchain guide](docs/ENVIRONMENT.md) and [build instructions](docs/BUILD.md).
-
-Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
 
 <details>
 <summary>Package IDs and PowerShell 7 commands</summary>
@@ -41,19 +46,27 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 
 </details>
 
-## Architecture
+## Status
 
-<img src="docs/assets/pipeline.svg" width="100%" alt="Local build and rendering paths">
-
-- **Build** · nxrecomp lifts ARM64 NSO modules to C++. Zig compiles and links them into `xc3_boot.exe` locally.
-- **Runtime** · `xc3_rt.dll` supplies NXRT services for input, storage and audio. The graphics layer maps NVN commands to Vulkan 1.3 and uses locally translated SPIR-V shaders.
-- **Launcher** · Coordinates setup and launch. Explore [F1 settings](docs/SETTINGS.md) for rendering options, including HDR on compatible displays.
-
-## Roadmap
+Cloud checks covered Python, C++ HDR logic, Rust and the launcher frontend. The upstream project reported reaching the opening sequence with a 60 fps target. This fork still needs a full Windows build and gameplay test.
 
 **P0** · Validate memory aliasing, F1 settings across restarts and HDR adapter selection on Windows. Test the entire path from setup to first launch before release.
 
 **Next** · Measure frame times and image quality in repeatable scenes. Track portability and maintenance work in the [roadmap](TODO-XC3.md).
+
+## FAQ
+
+**Can I download a ready-to-play game?**
+
+No. This project supplies tools and a runtime. The executable and shader cache are generated locally.
+
+**Where do I report a problem?**
+
+Check [troubleshooting](docs/TROUBLESHOOTING.md) first. Include the commit, GPU, driver and steps to reproduce in an issue. Remove private paths and game data from any excerpts.
+
+## Architecture
+
+<img src="docs/assets/pipeline.svg" width="100%" alt="Local build and rendering paths">
 
 ## Field guide
 [Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Media](docs/MEDIA.md) · [Mods](docs/MODS.md) · [Invariants](docs/INVARIANTS.md) · [Release notes](docs/RELEASE-NOTES.md) · [Issues](https://github.com/jacobswin/xc3-ns2-recomp/issues)
