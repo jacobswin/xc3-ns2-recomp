@@ -19,11 +19,12 @@ from pathlib import Path
 
 BAD_SUFFIXES = {
     ".nup", ".nsp", ".xci", ".nca", ".nso", ".nro", ".npdm", ".ard", ".arh", ".bdat", ".wilay",
-    ".spv", ".spvasm", ".sav", ".tmb",
+    ".spv", ".spvasm", ".sav", ".tmb", ".keys", ".key",
 }
 # directory names that only a local install or an extraction creates
-BAD_DIRS = {"exefs", "romfs", "nup_dump", "shader_cache", "spirv", "shader-blocks", "pkg0"}
-BAD_PREFIXES = ("xc3/game/",)
+BAD_DIRS = {"exefs", "romfs", "nup_dump", "shader_cache", "spirv", "shader-blocks", "pkg0", "save", "saves"}
+BAD_PREFIXES = ("xc3/game/", "xc3/build/", "work/")
+BAD_NAMES = {"xc3_boot.exe", "xc3_boot.names", "pipeline_cache.bin", "pipeline_keys.bin"}
 # first bytes of Switch containers and of a SPIR-V module (little endian 0x07230203)
 BAD_MAGIC = {
     b"NSO0": "NSO executable",
@@ -75,6 +76,9 @@ def main(argv: list[str]) -> int:
         if rel in allow or not f.is_file():
             continue
         parts = rel.lower().split("/")
+        if parts[-1] in BAD_NAMES:
+            problems.append("%s: local runtime output" % rel)
+            continue
         if f.suffix.lower() in BAD_SUFFIXES:
             problems.append("%s: file type %s is not allowed here" % (rel, f.suffix.lower()))
             continue

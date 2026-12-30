@@ -19,7 +19,17 @@ xc3/game/
 *.xci
 *.ard
 *.arh
-prod.keys
+*.keys
+*.key
+*.nca
+*.nso
+*.npdm
+*.sav
+**/exefs/
+**/save/
+**/saves/
+**/shader_cache/
+xc3_boot.names
 
 # ---- Local work area: logs, saves, dumps, scratch files ----
 work/

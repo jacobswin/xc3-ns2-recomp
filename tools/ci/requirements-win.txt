@@ -1,0 +1,2 @@
+# CPython 3.12, win_amd64. Required for the shader extractor's zstd round trip.
+zstandard==0.26.0 --hash=sha256:9e8bab3f46895deceff6f1476d06023c691ba4915d3b40f593a93af30621212a
