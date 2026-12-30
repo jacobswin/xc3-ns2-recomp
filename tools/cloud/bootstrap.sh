@@ -27,5 +27,10 @@ npm --version
 g++ --version | head -n1
 git --version
 
+# Populate the portable launcher test cache, using the same serde versions as Tauri.
+export PATH="$ROOT/rust/bin:$PATH"
+export CARGO_HOME="$ROOT/cache/cargo"
+cargo fetch --locked --manifest-path "$HERE/launcher/Cargo.toml"
+
 # Resolve locked frontend dependencies during setup, while network is available.
 (cd "$SRC/launcher" && npm ci --ignore-scripts --no-audit --no-fund --cache "$ROOT/cache/npm" --prefer-offline)

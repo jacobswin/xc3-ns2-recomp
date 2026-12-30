@@ -17,6 +17,15 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+pub(crate) fn exe_dir() -> PathBuf {
+    // an AppImage runs from a temporary mount: the package is the folder the .AppImage file is in
+    #[cfg(target_os = "linux")]
+    if let Some(d) = std::env::var_os("APPIMAGE").map(PathBuf::from).and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+        return d;
+    }
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_else(|| PathBuf::from("."))
+}
+
 pub const STEPS: [(&str, &str); 7] = [
     ("doctor", "Check this machine"),
     ("sources", "Fetch the build sources"),

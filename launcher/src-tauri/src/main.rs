@@ -54,14 +54,7 @@ fn load_config(app: &AppHandle) -> Config {
     config_path(app).ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
 
-pub(crate) fn exe_dir() -> PathBuf {
-    // an AppImage runs from a temporary mount: the package is the folder the .AppImage file is in
-    #[cfg(target_os = "linux")]
-    if let Some(d) = std::env::var_os("APPIMAGE").map(PathBuf::from).and_then(|p| p.parent().map(|d| d.to_path_buf())) {
-        return d;
-    }
-    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_else(|| PathBuf::from("."))
-}
+pub(crate) use setup::exe_dir;
 
 /// The folder a migrated package install keeps its program files in: <install root>/app (#92 phase 2). The root itself
 /// stays the player's: xc3_boot.exe, its DLLs, fonts/, upscalers/, shader_cache/, save/, build/ and nxrt.ini never move.
