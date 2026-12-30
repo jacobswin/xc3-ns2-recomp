@@ -12,14 +12,14 @@
 **XC3 Recomp** is a work-in-progress static recompilation of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition* **v3.0.0** for Windows x64. The launcher builds a native executable on your PC from your own copy of the game.
 
 <p align="center">
-  <img src="docs/assets/scene-0.jpg" width="24%" alt="Valley">
-  <img src="docs/assets/scene-1.jpg" width="24%" alt="Desert">
-  <img src="docs/assets/scene-2.jpg" width="24%" alt="Coast">
-  <img src="docs/assets/scene-3.jpg" width="24%" alt="Forest">
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg" width="24%" alt="Title"></a>
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg" width="24%" alt="Field"></a>
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg" width="24%" alt="Party menu"></a>
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg" width="24%" alt="Cutscene"></a>
 </p>
-<p align="center"><sub>AI-generated concept art · No gameplay captured. You need your own copy of the game.</sub></p>
+<p align="center"><sub>Screenshots from <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/tree/72533b04ca074a66cead8dc5f07c834c6032b44f">Danrus1100 / xb3-ru-ai-translate</a> (Russian fan translation), not captured in this port. © Nintendo / MONOLITHSOFT</sub></p>
 
-<p align="center"><img src="docs/assets/progress.svg" width="420" alt="50% overall · P0 validation"></p>
+<p align="center"><img src="docs/assets/progress.svg" width="420" alt="60% · documented project milestones"></p>
 
 > [!IMPORTANT]
 > **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
@@ -55,13 +55,13 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 
 | Area | Share | Progress |
 | --- | :---: | :---: |
-| Cloud checks | 20% | ![100%](docs/assets/100pct.svg) |
-| Memory aliasing | 20% | ![50%](docs/assets/50pct.svg) |
-| F1 settings | 20% | ![50%](docs/assets/50pct.svg) |
-| HDR adapter | 20% | ![50%](docs/assets/50pct.svg) |
-| Windows build & launch | 20% | ![0%](docs/assets/0pct.svg) |
+| Core game | 20% | ![60%](docs/assets/60pct.svg) |
+| Build & launcher | 20% | ![80%](docs/assets/80pct.svg) |
+| Graphics | 20% | ![60%](docs/assets/60pct.svg) |
+| Performance | 20% | ![40%](docs/assets/40pct.svg) |
+| Player features | 20% | ![60%](docs/assets/60pct.svg) |
 
-[How P0 validation is measured](docs/STATUS.md) · Gameplay completion remains unknown.
+[15 of 25 documented milestones](docs/STATUS.md) across five modules. Full playthrough coverage is unknown.
 
 Cloud checks covered Python, C++ HDR logic, Rust and the launcher frontend. The upstream project reported reaching the opening sequence with a 60 fps target. This fork still needs a full Windows build and gameplay test.
 

@@ -12,14 +12,14 @@
 **XC3 Recomp** 是开发中的《异度神剑 3 Nintendo Switch 2 Edition》**v3.0.0** 静态转译项目。启动器使用你自己的游戏副本，在本机生成 Windows x64 原生程序。
 
 <p align="center">
-  <img src="docs/assets/scene-0.jpg" width="24%" alt="山谷">
-  <img src="docs/assets/scene-1.jpg" width="24%" alt="沙漠">
-  <img src="docs/assets/scene-2.jpg" width="24%" alt="海岸">
-  <img src="docs/assets/scene-3.jpg" width="24%" alt="森林">
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_1.jpg" width="24%" alt="标题"></a>
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_4.jpg" width="24%" alt="野外"></a>
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_3.jpg" width="24%" alt="队伍菜单"></a>
+  <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/blob/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg"><img src="https://raw.githubusercontent.com/Danrus1100/xb3-ru-ai-translate/72533b04ca074a66cead8dc5f07c834c6032b44f/assets/screenshot_5.jpg" width="24%" alt="过场"></a>
 </p>
-<p align="center"><sub>AI 生成的概念插画，非游戏实机截图。运行需要自备正版游戏。</sub></p>
+<p align="center"><sub>截图来源为 <a href="https://github.com/Danrus1100/xb3-ru-ai-translate/tree/72533b04ca074a66cead8dc5f07c834c6032b44f">Danrus1100 / xb3-ru-ai-translate</a>（俄语汉化版），非本项目运行画面。 © Nintendo / MONOLITHSOFT</sub></p>
 
-<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="P0 验收总进度 50%"></p>
+<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="项目功能里程碑覆盖率 60%"></p>
 
 > [!IMPORTANT]
 > **仓库不包含游戏文件。** 请使用本人合法购买并自行转储的未加密游戏。启动器直接读取明文 `.nup` 容器，不提供解密功能。游戏文件、密钥、生成的代码和游戏程序、着色器缓存及存档只留在本机，禁止上传至问题报告、GitHub 或 Cloud。
@@ -53,15 +53,15 @@
 
 ## 当前进度
 
-| 验收项目 | 权重 | 进度 |
+| 项目模块 | 权重 | 功能进度 |
 | --- | :---: | :---: |
-| Cloud 检查 | 20% | ![100%](docs/assets/100pct.svg) |
-| 内存别名映射 | 20% | ![50%](docs/assets/50pct.svg) |
-| F1 配置持久化 | 20% | ![50%](docs/assets/50pct.svg) |
-| HDR 适配器 | 20% | ![50%](docs/assets/50pct.svg) |
-| Windows 构建与启动 | 20% | ![0%](docs/assets/0pct.svg) |
+| 核心游戏 | 20% | ![60%](docs/assets/60pct.svg) |
+| 构建与启动器 | 20% | ![80%](docs/assets/80pct.svg) |
+| 图形渲染 | 20% | ![60%](docs/assets/60pct.svg) |
+| 性能优化 | 20% | ![40%](docs/assets/40pct.svg) |
+| 玩家功能 | 20% | ![60%](docs/assets/60pct.svg) |
 
-[P0 验收进度计算方法](docs/STATUS.md) · 游戏可通关程度尚未验证。
+五个模块合计[达成 15/25 项功能里程碑](docs/STATUS.md)。尚无完整通关记录。
 
 Cloud 检查覆盖 Python、C++ HDR 逻辑、Rust 和启动器前端。上游曾报告可进入开场，目标为 60 fps。本分支仍需完成 Windows 全流程构建与实际游玩测试。
 
