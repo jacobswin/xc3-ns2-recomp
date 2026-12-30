@@ -45,7 +45,7 @@ struct Config {
 }
 
 fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    let dir = settings::launcher_config_dir(&exe_dir(), || app.path().app_config_dir().map_err(|e| e.to_string()))?;
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {}", dir.display(), e))?;
     Ok(dir.join("launcher.json"))
 }

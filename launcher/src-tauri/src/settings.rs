@@ -13,6 +13,15 @@ use std::path::{Path, PathBuf};
 pub const GAME_INI: &str = "nxrt.ini";
 pub const CONTROLS_INI: &str = "controls.ini";
 
+/// An opt-in marker next to a validation launcher keeps its saved run folder separate from other installs.
+pub fn launcher_config_dir(root: &Path, user_dir: impl FnOnce() -> Result<PathBuf, String>) -> Result<PathBuf, String> {
+    if root.join("xc3-isolated.flag").try_exists().map_err(|e| e.to_string())? {
+        Ok(root.join("work").join("launcher"))
+    } else {
+        user_dir()
+    }
+}
+
 #[derive(Serialize)]
 pub struct SettingsDump {
     pub game_dir: String,
@@ -239,6 +248,17 @@ mod tests {
             game_dir: game.to_path_buf(),
             package: None,
         }
+    }
+
+    #[test]
+    fn isolated_launcher_never_reads_the_shared_config_directory() {
+        let root = tmp("isolated");
+        let shared = root.join("shared");
+        assert_eq!(launcher_config_dir(&root, || Ok(shared.clone())).unwrap(), shared);
+        fs::write(root.join("xc3-isolated.flag"), b"").unwrap();
+        let dir = launcher_config_dir(&root, || panic!("shared settings accessed")).unwrap();
+        assert_eq!(dir, root.join("work").join("launcher"));
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
