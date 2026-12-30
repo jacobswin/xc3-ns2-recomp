@@ -1,19 +1,216 @@
-# Project status · 项目功能进度
+# Development status · 项目进度
 
-This snapshot uses the implementation and upstream observations documented in [the baseline](https://github.com/jacobswin/xc3-ns2-recomp/tree/7fac0b97571aa35a7ed76e72290a4c076c163a1e). Each row lists five milestones. A documented implementation counts for a feature, while a gameplay or performance outcome requires an observed result. Unverified outcomes receive no credit. No Cloud test or P0 task contributes points.
+This estimate includes development branches. Windows gameplay is unverified. It measures engineering maturity, not story completion or frame rate.
 
-五个模块各占 20%，每组五项等权。功能项按已有实现计，运行效果按已有观察记录计。待确认项暂不计入，未计入不代表功能缺失。分母是本页选定的功能清单，不能推算剩余工时、剧情通关比例或 Windows 实机稳定性。上游记录尚未在本分支独立复测。
+权重按 250 等效人日估算，尚未按实耗校准。每组内六项等权，按单项成熟度求平均，再按模块权重求和。未四舍五入的数值参与总分。0 表示未计分，可能缺少证据。提交链接指向评估快照，未开发或不完整的功能是后续工作。
 
-| Area / 模块 | Documented / 已有证据 | Open or unverified / 尚有缺口或待核实 |
-| --- | --- | --- |
-| [Core game / 核心游戏](../TODO-XC3.md) · 3/5 | Boot, opening cinematics with subtitles, first battle / 启动、带字幕开场、初战 | Save and reload, full story playthrough / 存读档闭环、主线通关 |
-| [Build & launcher / 构建与启动器](ARCHITECTURE.md) · 4/5 | Local package setup, ARM64 lifting, native linking, launcher orchestration / 本地配置、静态转译、原生链接、启动器编排 | [Self-host pinned compiler dependency](../TODO-XC3.md) / 本项目托管固定版本转译器依赖 |
-| [Graphics / 图形渲染](ARCHITECTURE.md) · 3/5 | NVN Replay on Vulkan, offline SPIR-V generation, runtime shader collection / Vulkan 回放、离线着色器翻译、运行时收集 | [First-visit shader completeness and cinematic effect fidelity](COMPATIBILITY.md) / 新区域首次渲染完整性、过场特效正确性 |
-| [Performance / 性能优化](../TODO-XC3.md) · 2/5 | Pipeline key reuse, reduced internal resolution / 管线记录复用、降低内部渲染分辨率 | Nonblocking pipeline creation, sustained late-game frame pacing, validated frame generation / 无阻塞管线创建、后期帧时间稳定性、帧生成实测 |
-| [Player features / 玩家功能](SETTINGS.md) · 3/5 | Keyboard controls, gamepad controls, F1 options / 键盘、手柄、F1 设置 | [Save thumbnails](../TODO-XC3.md), HDR switching on real hardware / 存档缩略图、实机 HDR 切换 |
+| Score | Evidence / 依据 |
+|---:|---|
+|0|No credit / 暂无依据|
+|10|Research / 调研|
+|25|Partial implementation / 初步实现|
+|50|Build or upstream run / 构建或上游运行记录|
+|65|Targeted tests / 对应测试通过|
+|80|Windows hardware / 实机通过|
+|90|Multiple scenarios / 多场景验证|
+|100|Acceptance and regression / 验收及回归通过|
 
-**Overall / 合计** = (3 + 4 + 3 + 2 + 3) / 25 = 60%.
+Sources · [Architecture](ARCHITECTURE.md) · [Known issues](../TODO-XC3.md) · [Input and settings](SETTINGS.md) · [Source data](modules.psv)
 
-The [shader extraction estimate](ARCHITECTURE.md) concerns file-backed programs only. It does not measure graphics completion. Keep the checklist, both READMEs and the SVG bars in sync when evidence changes.
+## Native recompilation · 原生转译与运行时
 
-着色器文件提取比例不能代表整体图形完成度。新增证据时同步更新本清单、双语首页和进度图。
+24 d · 33.3% · [6fffb95](https://github.com/jacobswin/xc3-ns2-recomp/commit/6fffb95)
+
+- ARM64 lift — 50%
+- native linking — 50%
+- NXRT services — 50%
+- alias mapping — 25%
+- thread tuning — 25%
+- VRAM budgeting — 0%
+
+## Core game and DLC · 核心游戏与 DLC
+
+32 d · 25.0% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- opening — 50%
+- first battle — 50%
+- menus — 25%
+- DLC mounting — 25%
+- full story — 0%
+- Future Redeemed playthrough — 0%
+
+## Graphics rendering · 图形渲染
+
+30 d · 25.0% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- NVN replay — 50%
+- target scaling — 50%
+- textures — 25%
+- particles — 25%
+- motion blur switch — 0%
+- SMAA — 0%
+
+## Shaders and pipelines · 着色器与管线
+
+28 d · 29.2% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- extraction — 50%
+- SPIR-V translation — 50%
+- live translation — 25%
+- pipeline reuse — 50%
+- asynchronous compilation — 0%
+- cache recovery — 0%
+
+## Upscaling and AA · 超分与抗锯齿
+
+16 d · 29.2% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+
+- TAAU — 50%
+- DLSS — 25%
+- FSR3 — 25%
+- model selector — 50%
+- sharpening — 25%
+- DLAA verification — 0%
+
+## Frame generation · 帧生成与低延迟
+
+14 d · 12.5% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+
+- DLSS FG — 25%
+- FSR FG — 25%
+- latency settings — 25%
+- multi-frame generation — 0%
+- HUD exclusion — 0%
+- fallback tests — 0%
+
+## Frame pacing · 帧率与游戏速度
+
+12 d · 20.8% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- 60 Hz — 50%
+- dual clock — 25%
+- cutscene cap — 25%
+- VSync — 25%
+- VRR pacing tests — 0%
+- high-rate gameplay tests — 0%
+
+## Ultrawide and HUD · 超宽屏与 HUD
+
+12 d · 12.5% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- output modes — 50%
+- aspect controls — 25%
+- Hor+ projection — 0%
+- HUD anchors — 0%
+- world markers — 0%
+- cutscene borders — 0%
+
+## HDR and color · HDR 与色彩
+
+10 d · 27.5% · [6fffb95](https://github.com/jacobswin/xc3-ns2-recomp/commit/6fffb95)
+
+- HDR math — 65%
+- adapter matching — 25%
+- HDR10 — 25%
+- scRGB — 25%
+- tone mapping — 25%
+- monitor hot swap — 0%
+
+## LOD and visuals · 远景与画质增强
+
+10 d · 0.0% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- terrain — 0%
+- trees — 0%
+- grass — 0%
+- NPC range — 0%
+- shadow quality — 0%
+- distant geometry tests — 0%
+
+## Controls and dynamic UI · 输入与动态界面
+
+8 d · 27.5% · [fbbd4a1](https://github.com/jacobswin/xc3-ns2-recomp/commit/fbbd4a1)
+
+- active pad selection — 65%
+- live glyphs — 25%
+- F1 diagrams — 25%
+- launcher preview — 50%
+- native help diagram — 0%
+- remap verification — 0%
+
+## Audio and languages · 音频与语言
+
+8 d · 25.0% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- movie playback — 50%
+- surround — 25%
+- language selection — 50%
+- subtitles — 25%
+- separate mixers — 0%
+- complete Chinese launcher — 0%
+
+## Save management · 存档管理
+
+7 d · 30.0% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+
+- snapshot — 65%
+- restoration — 65%
+- import — 25%
+- automatic backup — 25%
+- rotation — 0%
+- thumbnail checks — 0%
+
+## Mods · 模组管理
+
+7 d · 40.8% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+
+- RomFS — 25%
+- code patches — 25%
+- folder import — 65%
+- toggles — 65%
+- priority — 65%
+- conflict detection — 0%
+
+## Launcher · 启动器
+
+6 d · 40.0% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+
+- setup UI — 50%
+- configuration tabs — 50%
+- INI editor — 65%
+- save and play — 50%
+- controller settings — 25%
+- controller navigation — 0%
+
+## Updates · 自动更新
+
+6 d · 30.0% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+
+- GitHub checks — 25%
+- release selection — 65%
+- signature verification — 25%
+- restart failure rollback — 65%
+- runtime update — 0%
+- incremental tools — 0%
+
+## Performance tools · 性能监控
+
+10 d · 8.3% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+
+- FPS overlay — 25%
+- timings — 25%
+- percentile metrics — 0%
+- session replay — 0%
+- map tour — 0%
+- benchmarks — 0%
+
+## Stability and CI · 稳定性与兼容性
+
+10 d · 25.8% · [fbbd4a1](https://github.com/jacobswin/xc3-ns2-recomp/commit/fbbd4a1)
+
+- source guard — 65%
+- portable tests — 65%
+- Windows workflow — 25%
+- GPU matrix — 0%
+- soak tests — 0%
+- release acceptance — 0%
