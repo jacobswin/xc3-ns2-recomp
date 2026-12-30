@@ -1,0 +1,4 @@
+# Wheels for the package Python 3.13 x64, not the host interpreter.
+capstone==5.0.9 --hash=sha256:732cedbbb56d42e723f14d7af6387f1454194a820b4b96b56d1e53f865ef85d0
+lz4==4.4.5 --hash=sha256:da68497f78953017deb20edff0dba95641cc86e7423dfadf7c0264e1ac60dc22
+zstandard==0.26.0 --hash=sha256:48e60b83d172f2f47223d906937d8a82e59c03cee79edea749e2cd90cb679f9d

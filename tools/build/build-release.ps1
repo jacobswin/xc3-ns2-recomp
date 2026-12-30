@@ -128,7 +128,8 @@ if (-not $SkipHarness) {
     # Prefer the SDK the environment script points at: a bare 'dotnet' on PATH is often a runtime-only install and
     # then 'dotnet publish' answers "No .NET SDKs were found".
     $dn = $null
-    foreach ($cand in @((Join-Path $env:DOTNET_ROOT 'dotnet.exe'), 'dotnet')) {
+    $sdkExe = if ($env:DOTNET_ROOT) { Join-Path $env:DOTNET_ROOT 'dotnet.exe' }
+    foreach ($cand in @($sdkExe, 'dotnet')) {
         if (-not $cand) { continue }
         $exe = if ($cand -eq 'dotnet') { (Get-Command dotnet -ErrorAction SilentlyContinue).Source } else { $cand }
         if ($exe -and (Test-Path $exe) -and (& $exe --list-sdks 2>$null)) { $dn = $exe; break }
@@ -163,14 +164,19 @@ if (-not $SkipPython) {
     $site = Join-Path $pydir 'Lib\site-packages'
     New-Item -ItemType Directory -Force $site | Out-Null
     # The wheels are for the embedded interpreter's version and platform, not for the one running pip here.
-    $whl = Join-Path $env:TEMP "xc3-wheels-$pyver"
-    New-Item -ItemType Directory -Force $whl | Out-Null
     $pipPy = if ($env:XC3_PYTHON) { $env:XC3_PYTHON } else { (Get-Command python -ErrorAction SilentlyContinue).Source }
     if (-not $pipPy) { throw 'no python to run pip with: set $env:XC3_PYTHON' }
-    & $pipPy -m pip download --only-binary=:all: --python-version 3.13 --platform win_amd64 --implementation cp -d $whl capstone lz4 zstandard 2>&1 |
-        ForEach-Object { if ($_ -match 'Saved|ERROR') { Write-Host "  $_" } }
-    if ($LASTEXITCODE -ne 0) { throw 'pip download failed' }
-    foreach ($w in Get-ChildItem $whl -Filter *.whl) { [IO.Compression.ZipFile]::ExtractToDirectory($w.FullName, $site, $true) }
+    # Keep unrelated or outdated wheels from other builds out of the embedded interpreter.
+    $whl = Join-Path $env:TEMP ("xc3-wheels-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $whl | Out-Null
+    try {
+        & $pipPy -m pip download --only-binary=:all: --python-version 3.13 --platform win_amd64 --implementation cp `
+            --require-hashes -r (Join-Path $PSScriptRoot 'requirements-embed.txt') -d $whl
+        if ($LASTEXITCODE -ne 0) { throw 'pip download failed' }
+        foreach ($w in Get-ChildItem $whl -Filter *.whl) { [IO.Compression.ZipFile]::ExtractToDirectory($w.FullName, $site, $true) }
+    } finally {
+        Remove-Item -LiteralPath $whl -Recurse -Force
+    }
     # The lifter, inside site-packages: -m nxrecomp then works with no PYTHONPATH at all.
     $nxsrc = Join-Path $repo 'third_party\nxrecomp\recomp'
     foreach ($part in @('nxrecomp', 'games')) {
