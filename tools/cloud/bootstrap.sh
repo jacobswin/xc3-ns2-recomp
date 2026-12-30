@@ -16,7 +16,7 @@ if ! "$PY" -m pip install --no-index --find-links="$ROOT/cache/wheels" --require
   "$PY" -m pip install --no-index --find-links="$ROOT/cache/wheels" --require-hashes -r "$HERE/requirements-hashed.txt"
 fi
 "$PY" -m pip check
-"$PY" -c 'import capstone,lz4.block,zstandard,unicorn; assert capstone.__version__ == "5.0.9"'
+"$PY" -c 'import capstone,lz4.block,zstandard,unicorn; from importlib.metadata import version; assert version("capstone") == "5.0.9"'
 "$ROOT/.venv/bin/cmake" --version | head -n1
 "$ROOT/.venv/bin/ninja" --version
 [[ -x "$ROOT/rust/bin/rustc" && -x "$ROOT/rust/bin/cargo" && -x "$ROOT/rust/bin/rustfmt" ]] || "$PYTHON" "$HERE/install-rust.py"
@@ -26,3 +26,6 @@ node --version
 npm --version
 g++ --version | head -n1
 git --version
+
+# Resolve locked frontend dependencies during setup, while network is available.
+(cd "$SRC/launcher" && npm ci --ignore-scripts --no-audit --no-fund --cache "$ROOT/cache/npm" --prefer-offline)
