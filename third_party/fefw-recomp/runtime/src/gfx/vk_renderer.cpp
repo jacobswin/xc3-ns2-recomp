@@ -162,6 +162,7 @@ struct Renderer::Impl {
     VkFormat format = VK_FORMAT_B8G8R8A8_UNORM;
     // display extras (S14)
     extras::OutputKind wanted = extras::OutputKind::Sdr8;     // what the settings and the surface asked for at creation
+    bool display_hdr = false, adapter_matches = false;        // cached at the surface query, including forced modes
     bool offer10 = false, offer_sc = false;                   // the HDR swapchain flavours the surface offered at the decision
     extras::OutputKind built_kind = extras::OutputKind::Sdr8; // what the last swapchain was made for (live [hdr] mode / format)
     extras::OutputKind kind = extras::OutputKind::Sdr8;       // what the swapchain in use carries
@@ -338,17 +339,18 @@ struct Renderer::Impl {
                 NXLOG_I(kTag, "HDR: surface offers HDR10 %s, scRGB %s; display %s: hdr %s, peak %.0f nits, SDR white %.0f nits (%s)", o10 ? "yes" : "no", osc ? "yes" : "no",
                         di.monitor, di.hdr_enabled ? "on" : "off", di.max_nits, di.sdr_white_nits, di.how);
             }
-            if (!headless && mode == extras::HdrMode::Auto && !(di.valid && di.hdr_enabled)) {
-                // the NVIDIA driver lists HDR10 and scRGB surface formats whether or not Windows HDR is on for the monitor, so "auto" needs Windows' own answer
-                if (o10 || osc) NXLOG_I(kTag, "HDR: the surface lists HDR formats but Windows does not report HDR on for this monitor (%s): SDR output (set [hdr] mode = on to force HDR)", di.how);
-                o10 = osc = false;
-            }
-            if (!headless && mode == extras::HdrMode::Auto && (o10 || osc) &&
-                !extras::hdr_auto_adapter_matches(di.adapter_luid_valid, di.adapter_luid, dev->device_luid_valid(), dev->device_luid())) {
-                NXLOG_I(kTag,
-                        "HDR: display %s is driven by adapter LUID %016llx but Vulkan chose device LUID %016llx: SDR output in auto mode (set [hdr] mode = on to force HDR)",
-                        di.monitor, static_cast<unsigned long long>(di.adapter_luid),
-                        static_cast<unsigned long long>(dev->device_luid()));
+            display_hdr = di.valid && di.hdr_enabled;
+            adapter_matches = extras::hdr_auto_adapter_matches(di.adapter_luid_valid, di.adapter_luid,
+                                                              dev->device_luid_valid(), dev->device_luid());
+            if (!headless && (o10 || osc) && !extras::hdr_output_allowed(mode, display_hdr, adapter_matches)) {
+                if (!display_hdr) {
+                    NXLOG_I(kTag, "HDR: the surface lists HDR formats but Windows does not report HDR on for this monitor (%s): SDR output (set [hdr] mode = on to force HDR)", di.how);
+                } else {
+                    NXLOG_I(kTag,
+                            "HDR: display %s is driven by adapter LUID %016llx but Vulkan chose device LUID %016llx: SDR output in auto mode (set [hdr] mode = on to force HDR)",
+                            di.monitor, static_cast<unsigned long long>(di.adapter_luid),
+                            static_cast<unsigned long long>(dev->device_luid()));
+                }
                 o10 = osc = false;
             }
             const bool pick10 = es.hdr.format == extras::HdrFormat::Hdr10 ? o10 : es.hdr.format == extras::HdrFormat::ScRgb ? false : o10;
@@ -399,7 +401,7 @@ struct Renderer::Impl {
     extras::OutputKind live_kind() const {
         if (wanted == extras::OutputKind::Sdr8 || headless) return wanted;
         const extras::Settings es = extras::settings();
-        if (es.hdr.mode == extras::HdrMode::Off) return extras::OutputKind::Sdr8;
+        if (!extras::hdr_output_allowed(es.hdr.mode, display_hdr, adapter_matches)) return extras::OutputKind::Sdr8;
         if (es.hdr.format == extras::HdrFormat::Hdr10 && offer10) return extras::OutputKind::Hdr10;
         if (es.hdr.format == extras::HdrFormat::ScRgb && offer_sc) return extras::OutputKind::ScRgb;
         if (es.hdr.format == extras::HdrFormat::Auto) return offer10 ? extras::OutputKind::Hdr10 : offer_sc ? extras::OutputKind::ScRgb : wanted;

@@ -10,7 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 enable_testing()
 # Reuse the upstream test cases and runner without building the Windows-only runtime.
 add_executable(xc3_hdr_math "${RT}/tests/test_main.cpp" "${RT}/tests/gfx/test_hdr_math.cpp" "${RT}/src/gfx/extras/hdr_math.cpp")
-target_include_directories(xc3_hdr_math PRIVATE "${RT}/tests" "${RT}/src/gfx")
+target_include_directories(xc3_hdr_math PRIVATE "${RT}/include" "${RT}/tests" "${RT}/src/gfx")
 if(UNIX)
   target_compile_options(xc3_hdr_math PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/posix_runner_compat.h")
 endif()

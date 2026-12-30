@@ -9,6 +9,7 @@
 #include "test_framework.h"
 
 #include "extras/hdr_math.h"
+#include "extras/hdr_live.h"
 
 NXTEST_GROUP(hdr_math)
 
@@ -219,4 +220,22 @@ NXTEST(hdr_auto_adapter_matches_gates_only_known_mismatches) {
     CHECK(hdr::hdr_auto_adapter_matches(false, 0, true, 0x2222ULL));
     CHECK(hdr::hdr_auto_adapter_matches(true, 0x1111ULL, false, 0));
     CHECK(hdr::hdr_auto_adapter_matches(false, 0, false, 0));
+}
+
+NXTEST(hdr_forced_to_auto_rechecks_the_adapter) {
+    using hdr::HdrMode;
+    // Identical low words, different high words (including a signed Windows HighPart).
+    const bool match = hdr::hdr_auto_adapter_matches(true, 0x8000000000001234ULL, true, 0x0000000000001234ULL);
+    CHECK(hdr::hdr_output_allowed(HdrMode::On, true, match));
+    CHECK(!hdr::hdr_output_allowed(HdrMode::Auto, true, match));
+    CHECK(hdr::hdr_output_allowed(HdrMode::Native, false, match));
+    CHECK(!hdr::hdr_output_allowed(HdrMode::Off, true, true));
+}
+
+NXTEST(hdr_auto_needs_windows_hdr_but_tolerates_unknown_luids) {
+    const bool unknown = hdr::hdr_auto_adapter_matches(true, 42, false, 17);
+    CHECK(hdr::hdr_output_allowed(hdr::HdrMode::Auto, true, unknown));
+    CHECK(!hdr::hdr_output_allowed(hdr::HdrMode::Auto, false, unknown));
+    CHECK(hdr::hdr_output_allowed(hdr::HdrMode::Auto, true, true));
+    CHECK(hdr::hdr_output_allowed(hdr::HdrMode::On, false, true));
 }
