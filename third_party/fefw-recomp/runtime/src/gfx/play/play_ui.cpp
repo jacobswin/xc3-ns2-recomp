@@ -1531,6 +1531,7 @@ void tab_controls(UiHost& host, const LiveStatus& live, Page& p, float bottom_h)
         const auto& device = devices[i];
         const bool ps = device.kind == nxrt::input::PadKind::PlayStation;
         const bool sw = device.kind == nxrt::input::PadKind::Switch;
+        const bool unknown = device.kind == nxrt::input::PadKind::Other;
         const auto pos = ImGui::GetCursorScreenPos();
         auto point = [&](float x, float y) { return ImVec2(pos.x + px(x), pos.y + px(y)); };
         auto* dl = ImGui::GetWindowDrawList();
@@ -1545,11 +1546,11 @@ void tab_controls(UiHost& host, const LiveStatus& live, Page& p, float bottom_h)
             dl->AddRect(point(103,27),point(113,37),ink);
             dl->AddTriangle(point(124,10),point(118,21),point(130,21),ink);
         } else {
-            dl->AddText(point(134,22),ink,sw?"A":"B");
-            dl->AddText(point(103,22),ink,sw?"Y":"X");
-            dl->AddText(point(118,7),ink,sw?"X":"Y");
+            dl->AddText(point(134,22),ink,unknown?"1":sw?"A":"B");
+            dl->AddText(point(103,22),ink,unknown?"2":sw?"Y":"X");
+            dl->AddText(point(118,7),ink,unknown?"3":sw?"X":"Y");
         }
-        dl->AddText(point(118,39),ink,ps?"X":sw?"B":"A");
+        dl->AddText(point(118,39),ink,unknown?"0":ps?"X":sw?"B":"A");
         ImGui::Dummy(ImVec2(px(160),px(75)));
         ImGui::SameLine();
         ImGui::TextUnformatted(device.name);

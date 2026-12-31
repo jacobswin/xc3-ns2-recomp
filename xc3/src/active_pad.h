@@ -6,16 +6,16 @@
 namespace xc3 {
 struct PadSample {
     uint32_t id = 0, buttons = 0;
-    bool moving = false;
+    uint32_t motion = 0;  // one bit per axis, including triggers
 };
 template<class Raw>
 PadSample sample_pad(uint32_t id, const Raw& raw, float left, float right) {
-    bool moving = raw.axes[4] > 8000 || raw.axes[5] > 8000;
+    uint32_t motion = (raw.axes[4] > 8000 ? 16u : 0u) | (raw.axes[5] > 8000 ? 32u : 0u);
     for (int i=0; i<4; ++i) {
         const int magnitude = std::abs(static_cast<int>(raw.axes[i]));
-        moving |= magnitude > 6000 && magnitude > (i<2 ? left : right)*32767;
+        if (magnitude > 6000 && magnitude > (i<2 ? left : right)*32767) motion |= 1u << i;
     }
-    return {id, raw.buttons ? raw.buttons : raw.raw_buttons, moving};
+    return {id, raw.buttons ? raw.buttons : raw.raw_buttons, motion};
 }
 // A held trigger on one device must not reclaim focus after a press on another.
 struct ActivePad {
@@ -31,7 +31,7 @@ struct ActivePad {
             PadSample old{};
             for (const auto& p : previous) if (p.id==s.id) old=p;
             if (s.buttons & ~old.buttons) edge=s.id;
-            if (s.moving && !old.moving) motion=s.id;
+            if (s.motion & ~old.motion) motion=s.id;
         }
         for (int i=0;i<8;++i) previous[i]=samples[i];
         return active=edge ? edge : motion ? motion : present ? active : first;
