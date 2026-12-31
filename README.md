@@ -66,7 +66,7 @@ The release package is self-contained: no Visual Studio, Python, .NET or Zig ins
 | **Disk & memory** | About 60 GB of free disk (the `.nup` is read-only, extraction is about 33 GB) and about 16 GB of RAM |
 
 * **In-game hotkeys**: `F1` settings overlay · `F10` FPS counter
-* **Reporting a bug**: check you are on the [latest release](../../releases/latest) first, then open an [Issue](../../issues) with the relevant part of `work/logs/` and your GPU/driver. Never attach game files.
+* **Reporting a bug**: follow the [reporting guidelines](CONTRIBUTING.md#reporting-a-problem). Include your build and GPU driver with short, redacted error excerpts only.
 
 </details>
 
@@ -147,3 +147,7 @@ The game's own data (ExeFS, add-on contents) always comes from your `.nup` throu
 **Licence:** project code is licensed under **GPL-3.0-or-later** ([LICENSE](LICENSE)). Third-party dependencies keep their own licences. **No licence here grants any rights to Nintendo's copyrighted game code or assets; binaries lifted from your own dump remain the property of their respective rights holders.**
 
 **Legal notice:** independent, non-commercial fan project. Not affiliated with, sponsored by, or endorsed by Nintendo or MONOLITH SOFT. *Xenoblade Chronicles*, *Xenoblade Chronicles 3*, *Nintendo Switch* and *Nintendo Switch 2* are trademarks of Nintendo. You must own the game and dump it yourself.
+
+**Game data and rights.** Use only your own legally obtained, unencrypted dump where permitted by law. We do not supply game packages, keys or decryption services. Do not upload or redistribute generated game code, linked game executables, translated shaders or other game data. Keep saves and full logs local. Screenshots illustrate the game and remain subject to their respective owners’ rights. The project’s non-commercial purpose does not change the GPL terms for its code.
+
+Rights holders can [flag a specific page or file](https://github.com/jacobswin/xc3-ns2-recomp/issues/new?template=rights.yml) for review or use [GitHub’s copyright process](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy). Public reports should contain only the URL and a brief description, without private contact details.

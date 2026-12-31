@@ -7,7 +7,9 @@ body:
     attributes:
       value: |
         Thanks for reporting. If it worked in an earlier version, use **Regression** instead.
-        Never attach game files, keys or dumps. Saves are fine if they help reproduce the problem.
+        **This issue is public.** Describe the steps and in-game location in words.
+        Keep game files, dumps, keys, generated game code and binaries, shader caches, saves and full logs on your PC.
+        这里的内容会公开。请勿上传游戏文件、转储、密钥、游戏衍生代码及二进制文件、着色器缓存、存档或完整日志。
   - type: input
     id: version
     attributes:
@@ -26,7 +28,7 @@ body:
     id: what
     attributes:
       label: What happens
-      description: Describe the problem. A screenshot helps for visual bugs.
+      description: Describe the problem. For visual bugs, describe the scene and the display settings.
     validations:
       required: true
   - type: textarea
@@ -45,10 +47,10 @@ body:
   - type: textarea
     id: log
     attributes:
-      label: Logs
+      label: Redacted log excerpt (optional)
       description: |
-        Drag and drop `work/logs/play-*.log` and its `.err.txt` (or `setup/setup.log` for a setup failure) here, or paste the relevant part.
-        Zip large logs. **Attached files are public: open them first and replace your Windows user name in every path with `<user>`.**
+        Paste only a few relevant error lines as text. Remove usernames, paths, identifiers and secrets.
+        Do not attach logs, archives or crash dumps. If unsure, leave this field blank.
     validations:
       required: false
   - type: checkboxes
@@ -58,7 +60,5 @@ body:
       options:
         - label: I searched the existing issues.
           required: true
-        - label: I replaced my Windows user name in the log and screenshots with `<user>`.
-          required: true
-        - label: I am not attaching game files, keys or dumps.
+        - label: I removed personal information and excluded game files, dumps, keys, game-derived code and binaries, shader caches, saves and full logs.
           required: true
