@@ -10,6 +10,7 @@ DIST = Path(__file__).resolve().parents[2] / "launcher/dist"
 ORIGIN = "http://launcher.test"
 MOCK = r"""
 window.pads = [];
+window.updateRequests = [];
 navigator.getGamepads = () => window.pads;
 window.__TAURI_INTERNALS__ = {
   transformCallback: () => 1,
@@ -29,6 +30,10 @@ window.__TAURI_INTERNALS__ = {
         if (args.action === 'mods') return [['first',true],['second',true]];
         if (args.action === 'overlaps') return {count:1, examples:[['<img>.bin','first','second']]};
         return args.action === 'read' ? '[ini]' : [];
+      case 'launcher_update':
+        window.updateRequests.push(args.selected);
+        if (args.selected) throw 'Mock signature mismatch';
+        return window.release || null;
       case 'plugin:app|version': return '1.0.0';
       case 'list_locales': return [];
       default: return null;
@@ -88,11 +93,29 @@ def smoke(page):
                        ("about","关于"), ("mods","模组")]:
         page.click(f"[data-page={tab}]")
         expect(page.locator("h1")).to_have_text(title)
+        if tab == "updates":
+            expect(page.get_by_text("无需登录", exact=False)).to_be_visible()
+            page.click("#check")
+            expect(page.locator("p[role=status]")).to_have_text("未找到更新的稳定版。")
+            expect(page.locator("#upgrade")).to_have_count(0)
+            page.evaluate("window.release='1.0.1'")
+            page.click("#check")
+            expect(page.locator("p[role=status]")).to_contain_text("1.0.1")
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            page.click("#upgrade")
+            assert page.evaluate("window.updateRequests") == [None, None]
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.click("#upgrade")
+            expect(page.locator("p[role=status]")).to_contain_text("Mock signature mismatch")
+            assert page.evaluate("window.updateRequests") == [None, None, "1.0.1"]
+            expect(page.locator("#upgrade")).to_have_count(0)
+            page.uncheck("#auto")
+            assert page.evaluate("localStorage.getItem('xc3.checkLauncher')") == "off"
     page.click("[data-action=overlaps]")
     expect(page.locator("#overlaps")).to_contain_text("<img>.bin")
     expect(page.locator("#overlaps img")).to_have_count(0)
     assert not errors, errors
-    print("PASS: mock IPC, language persistence, controller hotplug, remap edit and conflict preview")
+    print("PASS: mock IPC, language persistence, controller hotplug, remap edit, update consent and conflict preview")
 
 
 if __name__ == "__main__":
