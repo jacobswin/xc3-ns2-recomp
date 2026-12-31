@@ -74,7 +74,7 @@ help.
   black textures. The encoders come from `fetch_third_party.ps1` in a source build.
 - **Black or garbled surfaces on NVIDIA**: stencil-plane samplers; see `tools/shader/PATCHES.md` and
   `tools/shader/patch_ds_samplers.py`.
-- **Rows of black lines or flickering with DLSS** (#58). Check the NVIDIA app first: *Graphics -> Global settings (or this game's profile) -> DLSS Override - Model presets*. A forced model ("Latest", M or L) takes priority over the one the game asks for, and models M and L draw black lines; the same thing was found on the sibling XC2 project (its issue #74, RTX 5080 at 4K) and went away once the override was cleared. Set it to "Use the game's setting" for `xc3_boot.exe` (a per-application profile works when the global override must stay on). If the lines remain, send the play log: the `dlss: DLSS: mode ...` lines show the mode and the model (`model preset K` is what the game asks for when a native-size input was seen), and `outside every mode's range` lines show a render size DLSS did not take.
+- **Rows of black lines or flickering with DLSS** (#58). Check the NVIDIA app first: *Graphics -> Global settings (or this game's profile) -> DLSS Override - Model presets*. A forced model ("Latest", M or L) takes priority over the one the game asks for, and models M and L draw black lines; the same thing was found on the sibling XC2 project (its issue #74, RTX 5080 at 4K) and went away once the override was cleared. Set it to "Use the game's setting" for `xc3_boot.exe` (a per-application profile works when the global override must stay on). If the lines remain, check the play log locally. The `dlss: DLSS: mode ...` lines show the mode and the model (`model preset K` is what the game asks for when a native-size input was seen), and `outside every mode's range` lines show a render size DLSS did not take.
 - **DLSS drops back to the built-in upscaler** (#63). `Exceeded VRAM budget` from Streamline means the card's video memory is full (4K on 6-8 GB cards); lower `[upscale] render_quality` or the output size. The log line `nvn.pool: vram: used / total` shows how close it is.
 - **FSR 3 option does nothing**: `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll` must be in
   `upscalers\fsr3` beside the exe. The launcher can download them.
@@ -115,6 +115,8 @@ that touches Vulkan, so a driver problem shows here. The reason is in `<install>
 
 ## When you report a problem
 
-Open an issue with the play log and `setup.log`, your GPU and driver, and which build you ran. If you can, say whether
+Report your GPU, driver and build. Include only short error excerpts with names, paths, identifiers and secrets removed.
+Keep all files on your PC, including logs, saves, dumps, keys, game data, generated game code and binaries, and shader caches.
+See the [reporting guidelines](../CONTRIBUTING.md#reporting-a-problem). If you can, say whether
 it also happens with `[dlss] upscaler = taau` and in a 1280x720 window: that separates renderer problems from
 upscaler problems.

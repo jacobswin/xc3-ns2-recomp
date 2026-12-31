@@ -1,0 +1,22 @@
+name: Rights concern / 权利反馈
+description: Flag a specific page, image or file for review / 反馈具体页面、图片或文件
+title: "[Rights] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. Do not include personal information, legal documents or attachments.
+        For formal notices, see [GitHub’s copyright process](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy).
+        本表单公开可见。请勿提交个人信息、法律文件或附件。
+  - type: input
+    id: location
+    attributes:
+      label: Repository URL / 仓库内相关链接
+    validations:
+      required: true
+  - type: input
+    id: concern
+    attributes:
+      label: Brief description / 简要说明
+    validations:
+      required: true

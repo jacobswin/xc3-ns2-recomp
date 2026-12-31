@@ -113,3 +113,7 @@ Cloud 已验证手柄选择和重映射、存档轮换、模组冲突、帧时�
 项目代码采用 [GPL-3.0-or-later](LICENSE)，第三方依赖保留各自许可。许可不授予任何游戏代码或素材权利，转译产物的权利归原权利人所有。
 
 本项目由爱好者独立维护，非商业用途，与任天堂及 MONOLITH SOFT 无关联，未获其赞助或背书。Xenoblade Chronicles、Xenoblade Chronicles 3、Nintendo Switch 和 Nintendo Switch 2 均为任天堂商标。必须拥有游戏并自行转储。
+
+**游戏数据与权利归属**　请仅在当地法律允许的范围内使用自己合法取得并自行转储的未加密副本。本项目不提供游戏包、密钥或解密服务。请勿上传或再分发转译生成的游戏代码、链接后的游戏程序、转译后的着色器及其他游戏数据。存档和完整日志仅保留在本机。截图仅作游戏展示，相关权利归各自权利人所有。项目的非商业性质不改变代码的 GPL 许可条款。
+
+权利人可[指出具体页面或文件](https://github.com/jacobswin/xc3-ns2-recomp/issues/new?template=rights.yml)，也可使用 [GitHub 版权投诉流程](https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy)。公开反馈仅需提供链接和简短说明，请勿填写私人联系方式。

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Issues, logs and small, tested pull requests are all welcome.
+Thanks for helping. Issues and small, tested pull requests are all welcome.
 
 ## Reporting a problem
 
@@ -8,12 +8,12 @@ Open an issue from one of the templates (bug, regression, enhancement) and inclu
 
 - the version you ran (the `0.0.x` of the package, or the commit),
 - your GPU, driver version, Windows version, and the upscaler / frame generation you use (TAAU, DLSS, FSR, native),
-- the newest `work\logs\play-<time>.log` (and its `.err.txt` if there is one), and `<install>\setup\setup.log` for a Set up problem,
-- for a visual problem: where in the game, what you see and what you expected, ideally with a short video.
+- a few relevant error lines as text, after removing usernames, file paths, identifiers and secrets,
+- for a visual problem, where in the game it happened, what you saw and what you expected.
 
 If you can, say whether it still happens with the built-in upscaler (`[dlss] upscaler = taau`) and in a window instead of borderless fullscreen: that separates renderer bugs from upscaler ones.
 
-**Never attach game files** (ExeFS, RomFS, `.nup`, shader caches, saves).
+**Issues and pull requests are public.** Keep game files, keys, dumps, game-derived code and binaries, shader caches, saves and full logs on your PC. Do not include them in archives, links or screenshots.
 
 ## Building
 
@@ -26,6 +26,7 @@ See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) and [docs/BUILD.md](docs/BUILD.md
 
 ## Before you open a pull request
 
+- Target `dev/integration` for development changes. The `main` branch is reserved for the project homepage and repository guidance.
 - Read [docs/INVARIANTS.md](docs/INVARIANTS.md).
 - **Never commit game-derived data**: no NSO, RomFS or add-on content, lifted C++, compiled objects or binaries, shader caches, keys or saves. `tools/ci/check_no_game_data.py` checks it.
 - One change per pull request and one atomic commit per change, so each can be reviewed, tested and reverted alone. Commit messages are one short line in English.
