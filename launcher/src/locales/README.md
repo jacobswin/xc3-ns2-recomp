@@ -1,17 +1,20 @@
 # Launcher language packs
 
-The launcher ships with English and Simplified Chinese (zh-CN). Select the interface language in Settings → Launcher. Additional
-languages are plain JSON files in a `locales` folder next to `xc3-launcher.exe`:
+The launcher includes English, Simplified Chinese, Traditional Chinese, Japanese, French, Portuguese, Swedish and German. **Settings → Launcher → Interface language** defaults to **Auto (system language)** on a fresh install. Explicit choices from existing installations are preserved. Changing this selection saves it immediately and leaves pending edits, the game language and the F1 menu language alone.
+
+At startup and when you switch to Auto, the launcher checks the Windows display language first, then the webview language preferences. It prefers exact regional packs, matches Chinese scripts and regions, and then tries the base language. Unsupported preferences fall back to English. The setting remains `auto` across restarts. Portuguese has a shared translation for Portugal and Brazil.
+
+Additional languages are plain JSON files in a `locales` folder next to `xc3-launcher.exe`. Use a unique code such as `it`. Built-in codes and `auto` are reserved.
 
 ```
 xc3-launcher.exe
 locales/
-  de.json         <- example: German
+  it.json         <- example: Italian
 ```
 
 ## Making a translation
 
-1. Create `<code>.json` (`de.json`, `fr.json`, ...) with `code`, `name` and `strings`.
+1. Create `<code>.json` (`it.json`, `es.json`, ...) with `code`, `name` and `strings`.
 2. Set `code` to the same `<code>` as the file name. A pack whose `code` does
    not match its file name is skipped, and the reason is printed on stderr:
    the launcher lists languages by `code` but opens `<code>.json`, so a
@@ -25,10 +28,10 @@ locales/
 
 ```json
 {
-  "code": "de",
-  "name": "Deutsch",
+  "code": "it",
+  "name": "Italiano",
   "strings": {
-    "nav.play": "Spielen",
+    "nav.play": "Gioca",
     "nav.setup": "Einrichten"
   }
 }

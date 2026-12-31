@@ -5,7 +5,11 @@ import { api, esc, icon, toast, errText, refreshIcons } from '../util.js';
 const label = key => esc(t('library.' + key));
 const run = (action, name, extra) => api('manage_library', {action, name, ...extra});
 const button = (action,label,i='') => `<button class="btn" data-action="${action}" data-index="${i}">${label}</button>`;
-const date = id => new Date(Number(id.split('-')[1].slice(0,13))).toLocaleString(getLang() === 'zh-CN' ? 'zh-CN' : 'en');
+const date = id => {
+  const time = new Date(Number(id.split('-')[1].slice(0,13)));
+  try { return time.toLocaleString(getLang().replaceAll('_','-')); }
+  catch { return time.toLocaleString('en'); }
+};
 export async function render(el, ctx) {
   const type = ctx.section;
   const mods = type === 'mods';

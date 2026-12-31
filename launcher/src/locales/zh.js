@@ -458,6 +458,7 @@ export const zh = {
     "xbox": "Xbox",
     "playstation": "PlayStation",
     "keyboard": "键盘",
+    "settings.followSystem": "自动（跟随系统）",
     "settings.language": "界面语言",
     "settings.savePlay": "保存并启动",
     "art.title": "启动器背景图",

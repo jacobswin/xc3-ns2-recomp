@@ -2,7 +2,7 @@ import {bindWallpaper, wallpaperField} from '../wallpaper.js';
 import { monitor } from './device.js';
 import { extraSections } from './fields.js';
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
-import { t, getLang, listLangs, setLang } from '../i18n.js';
+import { t, getPreference, listLangs, setLang } from '../i18n.js';
 import { fileDetail } from '../rusttext.js';
 
 /*
@@ -163,7 +163,7 @@ export async function render(el, ctx) {
     path: (f) => get(f, f.key, f.def),
     text: (f) => get(f, f.key, f.def),
     number: (f) => String(get(f, f.key, f.def)),
-    language: () => getLang(),
+    language: () => getPreference(),
   };
   const WRITE = {
     select: (f, x) => [[f.sec, f.key, x]],
@@ -207,7 +207,7 @@ export async function render(el, ctx) {
     text: (f, x) => `<input type="text" data-f="${f.id}" spellcheck="false" placeholder="${esc(f.placeholder ? optName(f.placeholder) : '')}" value="${esc(x)}" ${dis(f)}>`,
     number: (f, x) => `<input type="number" data-f="${f.id}" min="${f.min}" max="${f.max}" value="${esc(x)}" ${dis(f)}>`,
     path: (f, x) => `<input type="text" data-f="${f.id}" spellcheck="false" placeholder="${esc(f.placeholder ? optName(f.placeholder) : '')}" value="${esc(x)}" ${dis(f)}><button class="btn" data-browse="${f.id}" ${dis(f)}>${icon('folder-open')}${esc(t('common.browse'))}</button>`,
-    language: (f, x) => `<select data-f="${f.id}">${listLangs().map((l) => `<option value="${esc(l.code)}" ${l.code === x ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`,
+    language: (f, x) => `<select aria-label="${esc(t(f.label))}" data-f="${f.id}">${listLangs().map((l) => `<option value="${esc(l.code)}" ${l.code === x ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`,
   };
 
   const fieldHtml = (f) => `
@@ -292,7 +292,7 @@ export async function render(el, ctx) {
    * repainted; the page itself is not re-rendered, or the edits kept here would be dropped with this closure.
    */
   async function liveLang(code) {
-    if (code === getLang()) return;
+    if (code === getPreference()) return;
     const picker = el.querySelector('[data-f=lang]');
     const page = picker.closest('.page');
     page.inert = true;
@@ -300,7 +300,7 @@ export async function render(el, ctx) {
     try {
       await api('save_config', { config: { ...cfg, lang: code } });
     } catch (e) {
-      picker.value = getLang();
+      picker.value = getPreference();
       picker.disabled = false;
       page.inert = false;
       toast(errText(e), 'error');

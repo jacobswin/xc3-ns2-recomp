@@ -43,7 +43,7 @@ struct Config {
     /// Linux: the command that starts xc3_boot.exe (Wine or Proton, e.g. `umu-run` or `wine`). Empty: Steam's own Proton if it is
     /// installed, else umu-run, else wine. Unused on Windows.
     runner: String,
-    /// The launcher's own interface language ("en", or the code of a language pack in locales/). Empty: English.
+    /// The launcher's own interface language ("en", or the code of a language pack in locales/). Empty or "auto": system display language.
     lang: String,
 }
 
@@ -1129,6 +1129,7 @@ fn main() {
             fsr_download_status,
             start_fsr_download,
             cancel_fsr_download,
+            locale::system_ui_language,
             locale::list_locales,
             locale::read_locale,
         ])

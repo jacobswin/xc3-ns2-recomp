@@ -20,6 +20,7 @@ window.__TAURI_INTERNALS__ = {
     switch (cmd) {
       case 'get_config':
         return JSON.parse(localStorage.cfg || '{"lang":"en","dump_dir":"mock","jobs":2,"repo_dir":"","game_dir":""}');
+      case 'system_ui_language': return localStorage.displayLanguage;
       case 'load_wallpaper': return localStorage.wallpaper || null;
       case 'save_wallpaper':
         if (window.failArt) throw 'Write failed';
@@ -189,12 +190,52 @@ def artwork(page):
     page.reload()
 
 
+def language_selection(page):
+    page.evaluate("""() => {
+      localStorage.cfg=JSON.stringify({dump_dir:"mock",jobs:2});
+      localStorage.displayLanguage='fr-CA';
+    }""")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("lang","fr")
+    page.click('[data-page=settings]')
+    page.click('[data-tab="9"]')
+    picker = page.locator('[data-f=lang]')
+    expect(picker).to_have_value('auto')
+    expect(picker.locator('option')).to_have_count(9)
+    page.fill('[data-f=jobs]', '8')
+    for code, title in [('fr','Paramètres'), ('pt','Configurações'), ('sv','Inställningar'),
+                        ('de','Einstellungen'), ('ja','設定'), ('zh-TW','設定'), ('zh-CN','设置'), ('en','Settings')]:
+        page.select_option('[data-f=lang]',code)
+        expect(page.locator("html")).to_have_attribute("lang",code)
+        expect(page.locator("h1")).to_have_text(title)
+        expect(picker).to_have_value(code)
+        expect(page.locator('[data-f=jobs]')).to_have_value('8')
+        assert page.evaluate('JSON.parse(localStorage.cfg).lang') == code
+        assert page.evaluate('JSON.parse(localStorage.cfg).jobs') == 2
+        assert page.evaluate('localStorage.edits === undefined')
+    page.evaluate("localStorage.displayLanguage='de-AT'")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("lang","en")
+    page.click('[data-page=settings]')
+    page.click('[data-tab="9"]')
+    page.select_option('[data-f=lang]','auto')
+    expect(page.locator("html")).to_have_attribute("lang","de")
+    expect(picker).to_have_value('auto')
+    assert page.evaluate("JSON.parse(localStorage.cfg).lang") == 'auto'
+    page.evaluate("localStorage.displayLanguage='zh-Hant-HK'")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("lang","zh-TW")
+    page.evaluate("localStorage.clear()")
+    page.reload()
+
+
 def smoke(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route("**/*", route_local)
     page.add_init_script(MOCK)
     page.goto(ORIGIN)
+    language_selection(page)
     artwork(page)
     gamepad_navigation(page)
     page.click("[data-page=settings]")
@@ -254,7 +295,7 @@ def smoke(page):
     expect(page.locator("#overlaps")).to_contain_text("<img>.bin")
     expect(page.locator("#overlaps img")).to_have_count(0)
     assert not errors, errors
-    print("PASS: mock IPC, local wallpaper and fallback, language persistence, controller navigation and hotplug, remap edit, update consent and conflict preview")
+    print("PASS: mock IPC, local wallpaper and fallback, eight languages and system selection, controller navigation and hotplug, remap edit, update consent and conflict preview")
 
 
 if __name__ == "__main__":

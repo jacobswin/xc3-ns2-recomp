@@ -1,33 +1,81 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { en } from '../src/locales/en.js';
-import { zh } from '../src/locales/zh.js';
-import { listLangs, setLang, t } from '../src/i18n.js';
+import {readFileSync} from 'node:fs';
+import { builtins, getLang, getPreference, initLang, listLangs, matchLanguages, setLang, t } from '../src/i18n.js';
 import { extraSections } from '../src/pages/fields.js';
 
-test('built-in Chinese covers English placeholders and extra settings', () => {
+test('all language tables cover English placeholders and extra controls', () => {
   const params = s => (s.match(/\{\w+\}/g) || []).sort();
-  for (const [key, value] of Object.entries(en.strings)) {
-    assert.ok(zh.strings[key], key);
-    assert.deepEqual(params(zh.strings[key]), params(value), key);
-  }
-  for (const {title, fields} of extraSections) {
-    assert.ok(zh.strings[title], title);
-    for (const {label} of fields) assert.ok(zh.strings[label], label);
+  const [en] = builtins;
+  const template = JSON.parse(readFileSync(new URL('../locales/template.json',import.meta.url)));
+  const keys = Object.keys(en.strings).sort();
+  assert.deepEqual(Object.keys(template.strings).sort(),keys);
+  for (const {code, strings} of builtins.slice(1)) {
+    assert.deepEqual(Object.keys(strings).sort(),keys,code);
+    for (const [key, value] of Object.entries(en.strings)) {
+      assert.ok(strings[key]?.trim(), code+' '+key);
+      assert.deepEqual(params(strings[key]), params(value), code+' '+key);
+    }
+    for (const {title, fields} of extraSections) {
+      assert.ok(strings[title], title);
+      for (const {label} of fields) assert.ok(strings[label], label);
+    }
   }
 });
 
-test('offline language selection needs no external packs or backend', async () => {
+test('system locale matching respects regional preferences and Chinese scripts', () => {
+  for (const [tag, code] of Object.entries({
+    zh:'zh-CN','zh-SG':'zh-CN','zh-Hant':'zh-TW','zh-HK':'zh-TW','zh-MO':'zh-TW',
+    'zh-Hans-HK':'zh-CN','zh-Hant-CN':'zh-TW','JA_jp':'ja','en-GB':'en',
+    'fr-CA':'fr','pt-BR':'pt','pt-PT':'pt','sv-FI':'sv','de-AT':'de','de-CH':'de'
+  })) assert.equal(matchLanguages([tag]),code,tag);
+  assert.equal(matchLanguages([null,'bad!','it-IT','fr-FR']),'fr');
+  assert.equal(matchLanguages([]),'en');
+});
+
+test('manual language selection works offline without external packs', async () => {
   globalThis.document = { documentElement: { classList: { toggle() {} } } };
   try {
-    assert.deepEqual(listLangs().map(l => l.code), ['en', 'zh-CN']);
+    assert.deepEqual(listLangs().map(l => l.code), ['auto','en','zh-CN','zh-TW','ja','fr','pt','sv','de']);
     await setLang('zh-CN');
     assert.equal(t('common.unsavedMany', {count: 3}), '有 3 项未保存');
     assert.equal(t('constructor'), 'constructor');
     await setLang('unknown');
     assert.equal(t('nav.settings'), 'Settings');
   } finally {
+    delete globalThis.document;
+  }
+});
+
+test('system preference is separate from resolved language and external packs cannot shadow auto', async () => {
+  globalThis.document = { documentElement: { classList: { toggle() {} } } };
+  let system = 'sv-SE';
+  globalThis.window = {__TAURI_INTERNALS__: {invoke: async cmd => {
+    if (cmd === 'system_ui_language') return system;
+    if (cmd === 'list_locales') return [{code:'AUTO'},{code:'DE'},{code:'fr-CA',name:'Français canadien'}];
+    if (cmd === 'read_locale') return {strings:{'nav.play':'Partir', 'nav.settings':''}};
+    throw Error(cmd);
+  }}};
+  try {
+    await initLang(null, '');
+    assert.equal(getPreference(),'auto');
+    assert.equal(getLang(),'sv');
+    assert.equal(listLangs().length,10);
+    await setLang('sv');
+    system = 'de-DE';
+    assert.equal(getPreference(),'sv');
+    await initLang(null, getPreference());
+    assert.equal(getLang(),'sv');
+    await setLang('auto');
+    assert.equal(getLang(),'de');
+    system = 'fr-CA';
+    await initLang(null,'auto');
+    assert.equal(getLang(),'fr-CA');
+    assert.equal(t('nav.play'),'Partir');
+    assert.equal(t('nav.settings'),'Settings');
+  } finally {
+    delete globalThis.window;
     delete globalThis.document;
   }
 });

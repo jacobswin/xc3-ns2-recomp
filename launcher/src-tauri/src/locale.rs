@@ -9,7 +9,7 @@
 //! Format (UTF-8, no BOM):
 //!
 //! ```json
-//! { "code": "de", "name": "Deutsch", "strings": { "nav.play": "Spielen" } }
+//! { "code": "it", "name": "Italiano", "strings": { "nav.play": "Gioca" } }
 //! ```
 //!
 //! Only `code` and `strings` are used; `name` falls back to the code. Entries whose value is not a
@@ -109,4 +109,28 @@ fn read_pack(path: &std::path::Path) -> Result<LocalePack, String> {
         return Err("no strings".to_string());
     }
     Ok(LocalePack { code, name, strings })
+}
+
+/// Windows display language, independent of regional date/number formats.
+/// Other platforms and custom Windows locales fall back to the webview.
+#[tauri::command]
+pub fn system_ui_language() -> Option<String> {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetUserDefaultUILanguage() -> u16;
+            fn LCIDToLocaleName(locale: u32, name: *mut u16, length: i32, flags: u32) -> i32;
+        }
+        let mut buffer = [0u16; 85]; // LOCALE_NAME_MAX_LENGTH
+        // SAFETY: The Win32 call writes at most buffer.len() UTF-16 units,
+        // including the terminator. A LANGID with default sort is an LCID.
+        let n = unsafe {
+            LCIDToLocaleName(GetUserDefaultUILanguage() as u32, buffer.as_mut_ptr(), buffer.len() as i32, 0)
+        };
+        if n > 1 {
+            return String::from_utf16(&buffer[..n as usize - 1]).ok();
+        }
+    }
+    None
 }
