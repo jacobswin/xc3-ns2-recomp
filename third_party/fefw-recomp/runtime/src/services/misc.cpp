@@ -481,7 +481,8 @@ static const std::vector<uint32_t>& aoc_indices() {
                 if (ec) { ec.clear(); continue; }
                 std::error_code dec;
                 if (!e.is_directory(dec) || dec) continue;
-                const auto& name = e.path().filename().native();
+                const auto filename = e.path().filename();
+                const auto& name = filename.native();
                 if (name.size() != 16) continue;
                 uint64_t id = 0;
                 bool hex = true;
