@@ -30,8 +30,10 @@ function Get-PinnedSource($Url, $Tag, $Commit, $Path) {
 
 Push-Location $root
 try {
+    # Compile the same pinned CPU texture transcoder in tests and the diagnostic DLL.
+    Get-PinnedSource 'https://github.com/ARM-software/astc-encoder.git' '5.7.0' 'baff485b0ff36d2f95d28961605106502c653966' "$rt/../tools/textures/third_party/astc-encoder"
     if ($Stage -eq 'Test') {
-        & "$rt/scripts/build.ps1" -Jobs $Jobs -CMakeArgs ' -DNXRT_ASTC2BC7=OFF'
+        & "$rt/scripts/build.ps1" -Jobs $Jobs -CMakeArgs ' -DNXRT_ASTC2BC7=ON'
         Assert-Exit 'NXRT test build'
         # One query per group so a typo or a missing CMake registration fails even if other groups run.
         foreach ($group in 'memory', 'svc_memory', 'hdr_math', 'win_display') {
@@ -61,7 +63,6 @@ try {
     Assert-Exit 'vcpkg bootstrap'
     & "$env:VCPKG_ROOT/vcpkg.exe" install libvorbis:x64-windows-static libvpx:x64-windows-static --disable-metrics
     Assert-Exit 'static movie codecs'
-    Get-PinnedSource 'https://github.com/ARM-software/astc-encoder.git' '5.7.0' 'baff485b0ff36d2f95d28961605106502c653966' "$rt/../tools/textures/third_party/astc-encoder"
 
     # The split DLL project never links the user's translated modules. Keep this build separate from a local package.
     $prefix = "$env:VCPKG_ROOT/installed/x64-windows-static"

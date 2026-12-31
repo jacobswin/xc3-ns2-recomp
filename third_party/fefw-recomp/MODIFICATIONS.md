@@ -21,6 +21,7 @@ This directory is a **modified fork** of `Goldoire/fefw-recomp` (the original Gi
 
 | `file` | date | change |
 |---|---|---|
+| `runtime/tests/gfx/test_nvn_device.cpp` | 2026-12-31 | Verify the registered NVN profile, the 231.30 and 231.40 shader limits, the extended table, and the 55.15 profile. |
 | `runtime/src/services/misc.cpp` + `runtime/tests/test_svc_aoc_xc3.cpp` | 2026-12-31 | Keep the filename alive while scanning add-on directories. Exercise both manifest and directory lookup with empty XC3 fixtures. |
 | `runtime/tests/gfx/test_play_engine.cpp`, `runtime/tests/launcher/test_bindings_edit.cpp` | 2026-12-31 | Test the 40 ms wheel boundary and repeated notches. Provide an explicit factory binding layer for reset and slot tests. |
 | `runtime/tests/gfx/test_play_ui.cpp`, `test_play_engine.cpp`, `runtime/tests/launcher/test_tweaks.cpp` | 2026-12-31 | Exercise the six current F1 categories with shoulder input, specify a portable action mapping for engine tests and verify disabled tweaks persist after serialization. |

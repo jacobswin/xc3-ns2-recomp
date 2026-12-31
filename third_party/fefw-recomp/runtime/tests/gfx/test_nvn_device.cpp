@@ -112,6 +112,31 @@ NXTEST(device_initialize_binds_and_finalize_unbinds) {
     CHECK(be::host_of<be::Device>(&dev) == nullptr);
 }
 
+NXTEST(api_and_shader_minor_versions_follow_the_registered_driver) {
+    setup();
+    const auto* saved = game::current();
+    auto profile = game::info();
+    auto get = P<void(const NVNdevice*, NVNdeviceInfo, int*)>("nvnDeviceGetInteger");
+    auto read = [&](NVNdeviceInfo key) {
+        int value = -1;
+        get(nullptr, key, &value);  // supported before device initialization
+        return value;
+    };
+    game::set_current(&profile);
+    profile.platform = game::Platform::Switch2;
+    for (int minor : {30, 40}) {
+        profile.nvn_api_minor = minor;
+        CHECK_EQ(read(NVN_DEVICE_INFO_API_MAJOR_VERSION), 231);
+        CHECK_EQ(read(NVN_DEVICE_INFO_API_MINOR_VERSION), minor);
+        CHECK_EQ(read(NVN_DEVICE_INFO_GLSLC_MAX_SUPPORTED_GPU_CODE_MINOR_VERSION), minor == 40 ? 20 : 17);
+        CHECK_EQ(read(static_cast<NVNdeviceInfo>(0x63)), minor == 40 ? 256 : 0);
+    }
+    profile.platform = game::Platform::Switch1;
+    CHECK_EQ(read(NVN_DEVICE_INFO_API_MAJOR_VERSION), 55);
+    CHECK_EQ(read(NVN_DEVICE_INFO_API_MINOR_VERSION), 15);
+    game::set_current(saved);
+}
+
 NXTEST(device_get_integer_known_and_unknown_values) {
     setup();
     NVNdevice dev{};
@@ -122,18 +147,18 @@ NXTEST(device_get_integer_known_and_unknown_values) {
     CHECK(v == 256);
     get(&dev, NVN_DEVICE_INFO_MAX_TEXTURE_SIZE, &v);
     CHECK(v == 16384);
-    const bool nvn2 = nxrt::game::info().platform == nxrt::game::Platform::Switch2;   // NVN2 (Switch 2 SDK 20.5) is 231.30, NVN1 55.15
+    const bool nvn2 = nxrt::game::info().platform == nxrt::game::Platform::Switch2;
     get(&dev, NVN_DEVICE_INFO_API_MAJOR_VERSION, &v);
     CHECK(v == (nvn2 ? 231 : 55));
     get(&dev, NVN_DEVICE_INFO_API_MINOR_VERSION, &v);
-    CHECK(v == (nvn2 ? 30 : 15));
+    CHECK_EQ(v, nvn2 ? nxrt::game::info().nvn_api_minor : 15);
     get(&dev, NVN_DEVICE_INFO_TEXTURE_BINDINGS_PER_STAGE, &v);
     CHECK(v == 32);
     get(&dev, NVN_DEVICE_INFO_MAX_TEXTURE_LAYERS, &v);
     CHECK(v == 2048);
-    // a value past the end of the table is written as 0
+    // 0x62..0xA9 are populated by the 231.40 driver. Probe past both tables.
     v = 77;
-    get(&dev, static_cast<NVNdeviceInfo>(0x62), &v);
+    get(&dev, static_cast<NVNdeviceInfo>(0xAA), &v);
     CHECK(v == 0);
     // a null out pointer is tolerated
     get(&dev, NVN_DEVICE_INFO_UNIFORM_BUFFER_ALIGNMENT, nullptr);

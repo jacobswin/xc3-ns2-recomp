@@ -4,16 +4,11 @@ svc_misc
 gfx_overlay
 gfx_pacing
 gfx_present
-gfx_nvn_device
 gfx_nvn_scene_clear
 gfx_nvn_scene_state
 gfx_nvn_scene_texture
 play_config
-launcher_bindings_edit
-# gfx_nvn_tex_edit, gfx_nvn_texdata and gfx_nvn_texgpu need the ASTC to BC7 transcoder, which the CI build leaves out
-# (-DNXRT_ASTC2BC7=OFF: its third-party sources are not in the repository). They pass in a full build.
-gfx_nvn_tex_edit
-gfx_nvn_texdata
+# CPU-only ASTC tests now run in the mandatory suite. texgpu still needs a Vulkan device.
 gfx_nvn_texgpu
 # These need a Vulkan device and a runner has no GPU (seen on the run of 2026-12-11). They pass on a PC with a GPU.
 gfx_device
