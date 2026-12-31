@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Optional offline smoke test. Build launcher/dist first. Requires Python Playwright and Chromium."""
+from pathlib import Path
+import shutil
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright, expect
+
+DIST = Path(__file__).resolve().parents[2] / "launcher/dist"
+ORIGIN = "http://launcher.test"
+MOCK = r"""
+window.pads = [];
+navigator.getGamepads = () => window.pads;
+window.__TAURI_INTERNALS__ = {
+  transformCallback: () => 1,
+  invoke: async (cmd, args) => {
+    switch (cmd) {
+      case 'get_config':
+        return JSON.parse(localStorage.cfg || '{"lang":"en","dump_dir":"mock","jobs":2,"repo_dir":"","game_dir":""}');
+      case 'game_status': return {state:'ready'};
+      case 'get_overview': return {repo_ok:false};
+      case 'read_settings': return {game_dir:'Test', game:{}, controls:{}, controls_exists:true};
+      case 'save_config':
+        if (window.fail) throw 'Mock error';
+        localStorage.cfg = JSON.stringify(args.config);
+        return;
+      case 'write_settings': localStorage.edits = JSON.stringify(args.edits); return;
+      case 'manage_library':
+        if (args.action === 'mods') return [['first',true],['second',true]];
+        if (args.action === 'overlaps') return {count:1, examples:[['<img>.bin','first','second']]};
+        return args.action === 'read' ? '[ini]' : [];
+      case 'plugin:app|version': return '1.0.0';
+      case 'list_locales': return [];
+      default: return null;
+    }
+  }
+};
+"""
+
+
+def route_local(route):
+    url = urlparse(route.request.url)
+    path = (DIST / (url.path.lstrip("/") or "index.html")).resolve()
+    if url.netloc == "launcher.test" and path.is_relative_to(DIST) and path.is_file():
+        route.fulfill(path=path)
+    else:
+        route.abort()
+
+
+def smoke(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", route_local)
+    page.add_init_script(MOCK)
+    page.goto(ORIGIN)
+    page.click("[data-page=settings]")
+    expect(page.locator("[data-tab]")).to_have_count(10)
+    expect(page.locator("[data-f]")).to_have_count(75)
+    expect(page.locator("[data-panel]:visible")).to_have_count(1)
+    page.click('[data-tab="9"]')
+    page.fill("[data-f=jobs]", "7")
+    page.evaluate("window.fail=true")
+    page.select_option("[data-f=lang]", "zh-CN")
+    expect(page.locator("[data-f=lang]")).to_have_value("en")
+    page.evaluate("window.fail=false")
+    page.select_option("[data-f=lang]", "zh-CN")
+    expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
+    expect(page.locator("[data-f=jobs]")).to_have_value("7")
+    assert page.evaluate("JSON.parse(localStorage.cfg).jobs") == 2
+    page.click('[data-tab="5"]')
+    page.evaluate("""window.pads=[{id:'DualSense Edge',index:0,axes:[],mapping:'standard',
+                     buttons:[{pressed:true}], connected:true}]""")
+    expect(page.locator("#devices")).to_contain_text("DualSense Edge")
+    page.evaluate("window.pads=[]")
+    expect(page.locator("#devices")).to_contain_text("按下手柄")
+    page.click('[data-tab="6"]')
+    page.select_option("[data-f=padmap_south]", "X")
+    page.click("#save")
+    expect(page.locator('[data-tab="0"]')).to_have_class("btn primary")
+    assert page.evaluate("JSON.parse(localStorage.edits)") == [
+        {"file": "controls", "section": "padmap", "key": "south", "value": "X"}]
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
+    page.click("[data-page=settings]")
+    page.click('[data-tab="9"]')
+    expect(page.locator("[data-f=jobs]")).to_have_value("7")
+    for tab, title in [("backups","存档"), ("advanced","配置文件"), ("updates","启动器更新"),
+                       ("about","关于"), ("mods","模组")]:
+        page.click(f"[data-page={tab}]")
+        expect(page.locator("h1")).to_have_text(title)
+    page.click("[data-action=overlaps]")
+    expect(page.locator("#overlaps")).to_contain_text("<img>.bin")
+    expect(page.locator("#overlaps img")).to_have_count(0)
+    assert not errors, errors
+    print("PASS: mock IPC, language persistence, controller hotplug, remap edit and conflict preview")
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        smoke(browser.new_page(viewport={"width": 1080, "height": 900}))
+        browser.close()

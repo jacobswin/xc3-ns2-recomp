@@ -29,7 +29,7 @@ Tauri 启动器管理路径、设置、setup 和 Play。用户本地的 nxrecomp
 
 [现有 Check 工作流](../.github/workflows/check.yml) 使用只读权限。P0 分支推送或手动运行会执行完整检查。Windows 2022 测试构建关闭 ASTC，单独强制运行 memory、svc_memory、hdr_math、win_display，任何组缺失或失败即失败。win_display 无显示器时可能跳过硬件数据检查。其他非已知失败组也阻断 CI。[已知失败清单](../tools/ci/ctest_known_failures.txt) 单独报告，两个既有更新子进程挂起用例仍跳过。
 
-原生任务在三项上游任务成功后，使用固定版本的 vcpkg、ASTC 源码、静态 libvpx/libvorbis、clang-cl、MSVC SDK、Ninja 和 Tauri CLI 构建 DLL 与内嵌前端。仅 dev/p0-validation 非 PR 运行可上传 `p0-x64-<SHA>`，保留 7 天。压缩包仅含 x64 DLL、导入库、启动器、出处、许可和 SHA256SUMS，未含 FFmpeg 硬件解码和 setup 工具链。只供诊断。文件名检查与 PE 校验无法证明任意二进制的来源，必须从干净检出构建。未做逐位可复现性验证。
+原生任务在三项上游任务成功后，使用固定版本的 vcpkg、ASTC 源码、静态 libvpx/libvorbis、clang-cl、MSVC SDK、Ninja 和 Tauri CLI 构建 DLL 与内嵌前端。仅 dev/p0-validation、dev/integration 和 feature/windows-validation 的非 PR 运行可上传 `p0-x64-<SHA>`，保留 7 天。压缩包仅含 x64 DLL、导入库、启动器、出处、许可和 SHA256SUMS，未含 FFmpeg 硬件解码和 setup 工具链。只供诊断。文件名检查与 PE 校验无法证明任意二进制的来源，必须从干净检出构建。未做逐位可复现性验证。
 
 ## 本地 PowerShell 7 操作
 

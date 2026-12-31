@@ -1,6 +1,6 @@
 # Launcher language packs
 
-The launcher ships with built-in English. Additional
+The launcher ships with English and Simplified Chinese (zh-CN). Select the interface language in Settings → Launcher. Additional
 languages are plain JSON files in a `locales` folder next to `xc3-launcher.exe`:
 
 ```
