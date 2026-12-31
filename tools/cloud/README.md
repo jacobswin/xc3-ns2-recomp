@@ -7,3 +7,16 @@ The setup uses project-local, ignored `.xc3-cloud/` and validated wheels and Rus
 See [P0 validation](../../docs/P0-VALIDATION.md) for the Windows gates and the separate, local-only hardware procedure.
 
 The portable C++ runner also executes svc_audio_paced (the real queue with a controlled clock and logging stubs), play_pad, play_orient and play_hints. The separate pad_selection executable checks the custom input bridge, including held controls and raw fallback. Run `python tools/cloud/launcher_smoke.py` after `npm --prefix launcher run build` in an environment with Python Playwright and Chromium for a separate offline UI smoke test. The browser intercepts requests locally and uses synthetic Tauri responses. It does not exercise Windows IPC or real devices.
+
+### Optional SDL3 input suites
+
+After the standard bootstrap, run the following from the repo root. The extra bootstrap verifies the same SDL3 tarball as the Windows runtime and builds a local headless library. It needs curl, tar and access to the official SDL GitHub release on the first run. Both suites then run offline in the same snapshot as the base checks.
+
+```bash
+bash tools/cloud/bootstrap-sdl.sh
+source tools/cloud/activate.sh
+export XC3_SDL3_DIR="$XC3_CLOUD_ENV/cache/sdl3-3.4.18/build"
+bash tools/cloud/check.sh
+```
+
+The optional groups cover the settings parser and migrations (`play_config`) and the timestamp-driven input engine (`play_engine`). Physical controllers and the Windows overlay still require separate validation.

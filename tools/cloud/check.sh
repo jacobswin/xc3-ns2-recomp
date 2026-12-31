@@ -16,7 +16,8 @@ cd -- "$SRC"
 python tools/ci/check_no_game_data.py
 git diff --check HEAD~1...HEAD
 python -m unittest discover -s tools/tests -p 'test_*.py' -v
-cmake -S "$HERE/portable" -B "$OUT/hdr" -G Ninja -DCMAKE_BUILD_TYPE=Release -DXC3_SOURCE="$SRC"
+cmake -S "$HERE/portable" -B "$OUT/hdr" -G Ninja -DCMAKE_BUILD_TYPE=Release -DXC3_SOURCE="$SRC" \
+  -DSDL3_DIR="${XC3_SDL3_DIR:-}"
 cmake --build "$OUT/hdr" --parallel 4
 ctest --test-dir "$OUT/hdr" --verbose --output-on-failure
 # Includes the original INI/CPU cases and the real setup, dump and settings modules.

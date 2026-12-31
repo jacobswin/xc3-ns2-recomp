@@ -32,3 +32,22 @@ add_executable(xc3_pad_selection pads.cpp "${RT}/src/gfx/play/pad_map.cpp")
 target_include_directories(xc3_pad_selection PRIVATE "${XC3_SOURCE}/xc3/src"
   "${RT}/include" "${RT}/src/gfx" "${RT}/src/gfx/play")
 add_test(NAME pad_selection COMMAND xc3_pad_selection)
+
+# Optional offline expansion. Point SDL3_DIR at the pinned SDL build, never fetch in check.sh.
+if(UNIX AND SDL3_DIR)
+  find_package(SDL3 3.4.18 EXACT CONFIG REQUIRED COMPONENTS SDL3-static)
+  # Strip unused platform paths such as host handheld detection from prompt resolution.
+  target_compile_options(xc3_runtime_cases PRIVATE -ffunction-sections -fdata-sections)
+  target_link_options(xc3_runtime_cases PRIVATE -Wl,--gc-sections)
+  target_sources(xc3_runtime_cases PRIVATE
+    "${RT}/src/diag/ini_merge.cpp" "${RT}/src/gfx/gfx_tuning.cpp"
+    "${RT}/src/gfx/play/play_types.cpp" "${RT}/src/gfx/play/play_config.cpp"
+    "${RT}/src/gfx/play/play_fastboot.cpp" "${RT}/src/gfx/play/play_engine.cpp"
+    "${RT}/src/gfx/play/prompt_resolve.cpp"
+    "${RT}/tests/gfx/test_play_config.cpp" "${RT}/tests/gfx/test_play_engine.cpp")
+  target_link_libraries(xc3_runtime_cases PRIVATE SDL3::SDL3-static)
+  foreach(group IN ITEMS play_config play_engine)
+    add_test(NAME ${group} COMMAND xc3_runtime_cases ${group})
+    set_tests_properties(${group} PROPERTIES TIMEOUT 60)
+  endforeach()
+endif()
