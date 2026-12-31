@@ -46,7 +46,7 @@ export const en = {
     "update.restart": "Download and restart",
     "update.auto": "Check automatically on startup",
     "update.before": "Before updating",
-    "update.requirements": "Use PowerShell 7 and sign in with GitHub CLI to an account with access to jacobswin/xc3-ns2-recomp. The launcher stores no access token.",
+    "update.requirements": "PowerShell 7 checks public GitHub releases without signing in. Download and restart require your confirmation.",
     "update.scope": "Only the signed launcher is replaced. A .bak file keeps the previous version. Runtime, settings, saves and game files stay in place.",
     "update.confirm": "Install launcher {version} and restart? Save your changes first.",
     "update.idle": "Not checked yet.",

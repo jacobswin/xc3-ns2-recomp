@@ -64,3 +64,55 @@ try {
     if ((Get-Content $exe) -ne 'normal') {throw 'normal close rolled back'}
 } finally {Remove-Item -LiteralPath $dir.FullName -Recurse}
 'Update selection and rollback passed'
+
+# Exercise the same entry point used by Tauri. Never contact GitHub or execute a download in CI.
+function Invoke-RestMethod {
+    param($Uri,$Headers,$UserAgent,$TimeoutSec,$MaximumRedirection,[switch]$SkipHttpErrorCheck,$StatusCodeVariable)
+    if ($Uri -cne 'https://api.github.com/repos/jacobswin/xc3-ns2-recomp/releases/latest' -or
+        $Headers.Count -ne 1 -or !$Headers.Accept -or !$SkipHttpErrorCheck -or $MaximumRedirection -ne 0) {
+        throw 'unexpected metadata request'
+    }
+    Set-Variable -Name $StatusCodeVariable -Value $script:response -Scope 1
+    return $script:release
+}
+function Invoke-WebRequest {
+    param($Uri,$OutFile,$UserAgent,$TimeoutSec,$MaximumRedirection)
+    if ($Uri -cne 'https://github.com/jacobswin/xc3-ns2-recomp/releases/download/v0.0.10/xc3-launcher-x64.exe') {
+        throw 'unexpected download location'
+    }
+    $script:downloadCount++
+    Set-Content -LiteralPath $OutFile -Value 'truncated'
+}
+function Expect-UpdateError($message) {
+    try {Invoke-LauncherUpdate; throw 'accepted'} catch {
+        if ($_.Exception.Message -ne $message) {throw}
+    }
+}
+$dir = New-Item -ItemType Directory ([IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString()))
+try {
+    $env:XC3_UPDATE_TARGET = Join-Path $dir 'launcher.exe'
+    $env:XC3_UPDATE_VERSION = '0.0.9'
+    $env:XC3_UPDATE_ACTION = 'check'
+    $script:downloadCount = 0
+    $script:response = 404
+    $script:release = @{message='Not Found'}
+    if ((Invoke-LauncherUpdate) -cne 'null') {throw 'empty stable channel'}
+    foreach ($script:response in @(403,429,500)) {
+        Expect-UpdateError "GitHub release check failed (HTTP $script:response)."
+    }
+    $script:response = 200
+    Expect-UpdateError 'Invalid release metadata.'
+    $asset.browser_download_url = 'https://example.invalid/untrusted'
+    $script:release = @{tag_name='v0.0.10';assets=@($asset)}
+    if (((Invoke-LauncherUpdate | ConvertFrom-Json).version) -ne '0.0.10') {throw 'public check'}
+    $env:XC3_UPDATE_ACTION = 'stage'
+    $env:XC3_UPDATE_SELECTED = '0.0.11'
+    Expect-UpdateError 'Release changed. Check again.'
+    if ($script:downloadCount) {throw 'download before confirmation'}
+    $env:XC3_UPDATE_SELECTED = '0.0.10'
+    Expect-UpdateError 'Download verification failed.'
+    if ($script:downloadCount -ne 1 -or (Get-ChildItem -LiteralPath $dir)) {throw 'failed download cleanup'}
+    $script:response = 404
+    Expect-UpdateError 'GitHub release check failed (HTTP 404).'
+} finally {Remove-Item -LiteralPath $dir.FullName -Recurse}
+'Public update checks and staging passed'

@@ -5,7 +5,7 @@ $repo = 'jacobswin/xc3-ns2-recomp'
 $assetName = 'xc3-launcher-x64.exe'
 
 function Select-LauncherAsset($release, [version]$current) {
-    if ($release.draft -or $release.prerelease -or $release.tag_name -cnotmatch '^v(\d+\.\d+\.\d+)$') { return }
+    if ($release.draft -or $release.prerelease -or $release.tag_name -cnotmatch '^v([0-9]+\.[0-9]+\.[0-9]+)\z') { return }
     $version = $Matches[1]
     if ([version]$version -le $current) { return }
     $found = @($release.assets | Where-Object { $_.name -ceq $assetName })
@@ -76,21 +76,24 @@ function Invoke-LauncherUpdate {
         Install-LauncherFile $exe $asset.path
         return
     }
-    $gh = Join-Path $env:ProgramFiles 'GitHub CLI/gh.exe'
-    if (!(Test-Path -LiteralPath $gh)) {throw 'Install GitHub CLI and sign in to github.com to check private releases.'}
-    $env:GH_PROMPT_DISABLED = '1'
-    $env:GH_HOST = 'github.com'
-    $env:GH_NO_UPDATE_NOTIFIER = '1'
-    $result = & $gh api --hostname github.com "repos/$repo/releases/latest" 2>$null
-    if ($LASTEXITCODE) {throw 'No accessible stable release. Check network and gh auth status.'}
-    $asset = Select-LauncherAsset ($result | ConvertFrom-Json) $env:XC3_UPDATE_VERSION
-    if (!$asset) {return 'null'}
+    # Public metadata only. A repository without a stable release returns 404.
+    $result = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" `
+        -Headers @{Accept='application/vnd.github+json'} -UserAgent 'XC3-Launcher' `
+        -TimeoutSec 20 -MaximumRedirection 0 -SkipHttpErrorCheck -StatusCodeVariable status
+    if ($status -eq 404 -and $env:XC3_UPDATE_ACTION -eq 'check') {return 'null'}
+    if ($status -ne 200) {throw "GitHub release check failed (HTTP $status)."}
+    if (!$result.tag_name -or $result -is [array]) {throw 'Invalid release metadata.'}
+    $asset = Select-LauncherAsset $result $env:XC3_UPDATE_VERSION
+    if (!$asset -and $env:XC3_UPDATE_ACTION -eq 'check') {return 'null'}
     if ($env:XC3_UPDATE_ACTION -eq 'stage') {
-        if ($asset.version -ne $env:XC3_UPDATE_SELECTED) {throw 'Release changed. Check again.'}
+        if (!$asset -or $asset.version -cne $env:XC3_UPDATE_SELECTED) {throw 'Release changed. Check again.'}
         $asset.path = Join-Path (Split-Path $exe) "xc3-$([guid]::NewGuid()).exe"
         try {
-            & $gh release download "v$($asset.version)" --repo "github.com/$repo" --pattern $assetName --output $asset.path 2>$null
-            if ($LASTEXITCODE) { throw 'Download failed.' }
+            # Construct the URL from the fixed repository, validated tag and exact filename.
+            $url = "https://github.com/$repo/releases/download/v$($asset.version)/$assetName"
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $url -OutFile $asset.path -UserAgent 'XC3-Launcher' `
+                -TimeoutSec 180 -MaximumRedirection 3
             Test-LauncherFile $exe $asset.path $asset
         } catch {
             if (Test-Path -LiteralPath $asset.path) {Remove-Item -LiteralPath $asset.path}

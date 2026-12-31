@@ -498,7 +498,7 @@ export const zh = {
     "update.restart": "下载并重启",
     "update.auto": "启动时自动检查更新",
     "update.before": "更新须知",
-    "update.requirements": "请安装 PowerShell 7，并使用 GitHub CLI 登录有权限访问 jacobswin/xc3-ns2-recomp 的账号。启动器不会保存访问令牌。",
+    "update.requirements": "使用 PowerShell 7 检查 GitHub 公开正式版，无需登录。确认后才会下载并重启。",
     "update.scope": "仅替换已签名的启动器，旧版本保留为 .bak 文件。运行时、设置、存档和游戏文件保持原样。",
     "update.confirm": "安装启动器 {version} 并重启？请先保存更改。",
     "update.idle": "尚未检查。",
