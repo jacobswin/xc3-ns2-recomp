@@ -1,4 +1,4 @@
-Native recompilation|原生转译与运行时|24|6fffb95|50 ARM64 lift,50 native linking,50 NXRT services,25 alias mapping,25 thread tuning,0 VRAM budgeting
+Native recompilation|原生转译与运行时|24|bc6349c|50 ARM64 lift,50 native linking,50 NXRT services,65 alias mapping,25 thread tuning,0 VRAM budgeting
 Core game and DLC|核心游戏与 DLC|32|7fac0b9|50 opening,50 first battle,25 menus,25 DLC mounting,0 full story,0 Future Redeemed playthrough
 Graphics rendering|图形渲染|30|7fac0b9|50 NVN replay,50 target scaling,25 textures,25 particles,0 motion blur switch,0 SMAA
 Shaders and pipelines|着色器与管线|28|7fac0b9|50 extraction,50 SPIR-V translation,25 live translation,50 pipeline reuse,0 asynchronous compilation,0 cache recovery
@@ -8,11 +8,11 @@ Frame pacing|帧率与游戏速度|12|7fac0b9|50 60 Hz,25 dual clock,25 cutscene
 Ultrawide and HUD|超宽屏与 HUD|12|7fac0b9|50 output modes,25 aspect controls,0 Hor+ projection,0 HUD anchors,0 world markers,0 cutscene borders
 HDR and color|HDR 与色彩|10|6fffb95|65 HDR math,25 adapter matching,25 HDR10,25 scRGB,25 tone mapping,0 monitor hot swap
 LOD and visuals|远景与画质增强|10|7fac0b9|0 terrain,0 trees,0 grass,0 NPC range,0 shadow quality,0 distant geometry tests
-Controls and dynamic UI|输入与动态界面|8|fbbd4a1|65 active pad selection,25 live glyphs,25 F1 diagrams,50 launcher preview,0 native help diagram,0 remap verification
-Audio and languages|音频与语言|8|7fac0b9|50 movie playback,25 surround,50 language selection,25 subtitles,0 separate mixers,0 complete Chinese launcher
-Save management|存档管理|7|358890a|65 snapshot,65 restoration,25 import,25 automatic backup,0 rotation,0 thumbnail checks
-Mods|模组管理|7|358890a|25 RomFS,25 code patches,65 folder import,65 toggles,65 priority,0 conflict detection
-Launcher|启动器|6|358890a|50 setup UI,50 configuration tabs,65 INI editor,50 save and play,25 controller settings,0 controller navigation
-Updates|自动更新|6|358890a|25 GitHub checks,65 release selection,25 signature verification,65 restart failure rollback,0 runtime update,0 incremental tools
-Performance tools|性能监控|10|7fac0b9|25 FPS overlay,25 timings,0 percentile metrics,0 session replay,0 map tour,0 benchmarks
-Stability and CI|稳定性与兼容性|10|fbbd4a1|65 source guard,65 portable tests,25 Windows workflow,0 GPU matrix,0 soak tests,0 release acceptance
+Controls and dynamic UI|输入与动态界面|8|eb44a9e|65 active pad selection,25 live glyphs,25 F1 diagrams,65 launcher preview,0 native help diagram,65 remap verification
+Audio and languages|音频与语言|8|388282e|50 movie playback,25 surround,50 language selection,25 subtitles,0 separate mixers,50 complete Chinese launcher
+Save management|存档管理|7|4bb915e|65 snapshot,65 restoration,25 import,65 automatic backup,65 rotation,0 thumbnail checks
+Mods|模组管理|7|4bb915e|25 RomFS,25 code patches,65 folder import,65 toggles,65 priority,65 conflict detection
+Launcher|启动器|6|d71cd89|50 setup UI,65 configuration tabs,65 INI editor,50 save and play,65 controller settings,0 controller navigation
+Updates|自动更新|6|62d8531|25 GitHub checks,65 release selection,25 signature verification,65 restart failure rollback,0 runtime update,0 incremental tools
+Performance tools|性能监控|10|4ea2acf|25 FPS overlay,25 timings,65 percentile metrics,0 session replay,0 map tour,0 benchmarks
+Stability and CI|稳定性与兼容性|10|bc6349c|65 source guard,65 portable tests,65 Windows workflow,0 GPU matrix,0 soak tests,0 release acceptance

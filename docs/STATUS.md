@@ -19,12 +19,12 @@ Sources · [Architecture](ARCHITECTURE.md) · [Known issues](../TODO-XC3.md) · 
 
 ## Native recompilation · 原生转译与运行时
 
-24 d · 33.3% · [6fffb95](https://github.com/jacobswin/xc3-ns2-recomp/commit/6fffb95)
+24 d · 40.0% · [bc6349c](https://github.com/jacobswin/xc3-ns2-recomp/commit/bc6349c)
 
 - ARM64 lift — 50%
 - native linking — 50%
 - NXRT services — 50%
-- alias mapping — 25%
+- alias mapping — 65%
 - thread tuning — 25%
 - VRAM budgeting — 0%
 
@@ -129,62 +129,62 @@ Sources · [Architecture](ARCHITECTURE.md) · [Known issues](../TODO-XC3.md) · 
 
 ## Controls and dynamic UI · 输入与动态界面
 
-8 d · 27.5% · [fbbd4a1](https://github.com/jacobswin/xc3-ns2-recomp/commit/fbbd4a1)
+8 d · 40.8% · [eb44a9e](https://github.com/jacobswin/xc3-ns2-recomp/commit/eb44a9e)
 
 - active pad selection — 65%
 - live glyphs — 25%
 - F1 diagrams — 25%
-- launcher preview — 50%
+- launcher preview — 65%
 - native help diagram — 0%
-- remap verification — 0%
+- remap verification — 65%
 
 ## Audio and languages · 音频与语言
 
-8 d · 25.0% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+8 d · 33.3% · [388282e](https://github.com/jacobswin/xc3-ns2-recomp/commit/388282e)
 
 - movie playback — 50%
 - surround — 25%
 - language selection — 50%
 - subtitles — 25%
 - separate mixers — 0%
-- complete Chinese launcher — 0%
+- complete Chinese launcher — 50%
 
 ## Save management · 存档管理
 
-7 d · 30.0% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+7 d · 47.5% · [4bb915e](https://github.com/jacobswin/xc3-ns2-recomp/commit/4bb915e)
 
 - snapshot — 65%
 - restoration — 65%
 - import — 25%
-- automatic backup — 25%
-- rotation — 0%
+- automatic backup — 65%
+- rotation — 65%
 - thumbnail checks — 0%
 
 ## Mods · 模组管理
 
-7 d · 40.8% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+7 d · 51.7% · [4bb915e](https://github.com/jacobswin/xc3-ns2-recomp/commit/4bb915e)
 
 - RomFS — 25%
 - code patches — 25%
 - folder import — 65%
 - toggles — 65%
 - priority — 65%
-- conflict detection — 0%
+- conflict detection — 65%
 
 ## Launcher · 启动器
 
-6 d · 40.0% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+6 d · 49.2% · [d71cd89](https://github.com/jacobswin/xc3-ns2-recomp/commit/d71cd89)
 
 - setup UI — 50%
-- configuration tabs — 50%
+- configuration tabs — 65%
 - INI editor — 65%
 - save and play — 50%
-- controller settings — 25%
+- controller settings — 65%
 - controller navigation — 0%
 
 ## Updates · 自动更新
 
-6 d · 30.0% · [358890a](https://github.com/jacobswin/xc3-ns2-recomp/commit/358890a)
+6 d · 30.0% · [62d8531](https://github.com/jacobswin/xc3-ns2-recomp/commit/62d8531)
 
 - GitHub checks — 25%
 - release selection — 65%
@@ -195,22 +195,22 @@ Sources · [Architecture](ARCHITECTURE.md) · [Known issues](../TODO-XC3.md) · 
 
 ## Performance tools · 性能监控
 
-10 d · 8.3% · [7fac0b9](https://github.com/jacobswin/xc3-ns2-recomp/commit/7fac0b9)
+10 d · 19.2% · [4ea2acf](https://github.com/jacobswin/xc3-ns2-recomp/commit/4ea2acf)
 
 - FPS overlay — 25%
 - timings — 25%
-- percentile metrics — 0%
+- percentile metrics — 65%
 - session replay — 0%
 - map tour — 0%
 - benchmarks — 0%
 
 ## Stability and CI · 稳定性与兼容性
 
-10 d · 25.8% · [fbbd4a1](https://github.com/jacobswin/xc3-ns2-recomp/commit/fbbd4a1)
+10 d · 32.5% · [bc6349c](https://github.com/jacobswin/xc3-ns2-recomp/commit/bc6349c)
 
 - source guard — 65%
 - portable tests — 65%
-- Windows workflow — 25%
+- Windows workflow — 65%
 - GPU matrix — 0%
 - soak tests — 0%
 - release acceptance — 0%

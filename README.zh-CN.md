@@ -13,7 +13,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="异度神剑 3 英文战斗界面参考图"></p>
 
-<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="24.6% · 开发进度"></p>
+<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="27.7% · 开发进度"></p>
 
 > [!IMPORTANT]
 > **仓库不包含游戏文件。** 请使用本人合法购买并自行转储的未加密游戏。启动器直接读取明文 `.nup` 容器，不提供解密功能。游戏文件、密钥、生成的代码和游戏程序、着色器缓存及存档只留在本机，禁止上传至问题报告、GitHub 或 Cloud。
@@ -49,7 +49,7 @@
 
 | 项目模块 | 权重 | 功能进度 |
 | --- | ---: | :---: |
-| 原生转译与运行时 | 9.6% | ![33.3%](docs/assets/module-01.svg) |
+| 原生转译与运行时 | 9.6% | ![40.0%](docs/assets/module-01.svg) |
 | 核心游戏与 DLC | 12.8% | ![25.0%](docs/assets/module-02.svg) |
 | 图形渲染 | 12.0% | ![25.0%](docs/assets/module-03.svg) |
 | 着色器与管线 | 11.2% | ![29.2%](docs/assets/module-04.svg) |
@@ -59,18 +59,18 @@
 | 超宽屏与 HUD | 4.8% | ![12.5%](docs/assets/module-08.svg) |
 | HDR 与色彩 | 4.0% | ![27.5%](docs/assets/module-09.svg) |
 | 远景与画质增强 | 4.0% | ![0.0%](docs/assets/module-10.svg) |
-| 输入与动态界面 | 3.2% | ![27.5%](docs/assets/module-11.svg) |
-| 音频与语言 | 3.2% | ![25.0%](docs/assets/module-12.svg) |
-| 存档管理 | 2.8% | ![30.0%](docs/assets/module-13.svg) |
-| 模组管理 | 2.8% | ![40.8%](docs/assets/module-14.svg) |
-| 启动器 | 2.4% | ![40.0%](docs/assets/module-15.svg) |
+| 输入与动态界面 | 3.2% | ![40.8%](docs/assets/module-11.svg) |
+| 音频与语言 | 3.2% | ![33.3%](docs/assets/module-12.svg) |
+| 存档管理 | 2.8% | ![47.5%](docs/assets/module-13.svg) |
+| 模组管理 | 2.8% | ![51.7%](docs/assets/module-14.svg) |
+| 启动器 | 2.4% | ![49.2%](docs/assets/module-15.svg) |
 | 自动更新 | 2.4% | ![30.0%](docs/assets/module-16.svg) |
-| 性能监控 | 4.0% | ![8.3%](docs/assets/module-17.svg) |
-| 稳定性与兼容性 | 4.0% | ![25.8%](docs/assets/module-18.svg) |
+| 性能监控 | 4.0% | ![19.2%](docs/assets/module-17.svg) |
+| 稳定性与兼容性 | 4.0% | ![32.5%](docs/assets/module-18.svg) |
 
 [评分与依据](docs/STATUS.md) · 包含开发分支，Windows 实机游玩尚待验证。
 
-Cloud 检查覆盖 Python、C++ HDR 逻辑、Rust 和启动器前端。上游曾报告可进入开场，目标为 60 fps。本分支仍需完成 Windows 全流程构建与实际游玩测试。
+Cloud 已验证手柄选择和重映射、存档轮换、模组冲突、帧时间统计和双语启动器的部分行为。[验证记录](docs/VALIDATION.md)单独列出 Windows 与显卡实测要求。
 
 **P0** · 在 Windows 上验证内存别名映射、重启后 F1 设置保留及 HDR 适配器选择。发布前完整测试从配置到首次启动的流程。
 

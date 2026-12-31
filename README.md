@@ -13,7 +13,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="Xenoblade Chronicles 3 combat with English HUD (reference screenshot)"></p>
 
-<p align="center"><img src="docs/assets/progress.svg" width="420" alt="24.6% · Development progress"></p>
+<p align="center"><img src="docs/assets/progress.svg" width="420" alt="27.7% · Development progress"></p>
 
 > [!IMPORTANT]
 > **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
@@ -49,7 +49,7 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 
 | Area | Share | Progress |
 | --- | ---: | :---: |
-| Native recompilation | 9.6% | ![33.3%](docs/assets/module-01.svg) |
+| Native recompilation | 9.6% | ![40.0%](docs/assets/module-01.svg) |
 | Core game and DLC | 12.8% | ![25.0%](docs/assets/module-02.svg) |
 | Graphics rendering | 12.0% | ![25.0%](docs/assets/module-03.svg) |
 | Shaders and pipelines | 11.2% | ![29.2%](docs/assets/module-04.svg) |
@@ -59,18 +59,18 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 | Ultrawide and HUD | 4.8% | ![12.5%](docs/assets/module-08.svg) |
 | HDR and color | 4.0% | ![27.5%](docs/assets/module-09.svg) |
 | LOD and visuals | 4.0% | ![0.0%](docs/assets/module-10.svg) |
-| Controls and dynamic UI | 3.2% | ![27.5%](docs/assets/module-11.svg) |
-| Audio and languages | 3.2% | ![25.0%](docs/assets/module-12.svg) |
-| Save management | 2.8% | ![30.0%](docs/assets/module-13.svg) |
-| Mods | 2.8% | ![40.8%](docs/assets/module-14.svg) |
-| Launcher | 2.4% | ![40.0%](docs/assets/module-15.svg) |
+| Controls and dynamic UI | 3.2% | ![40.8%](docs/assets/module-11.svg) |
+| Audio and languages | 3.2% | ![33.3%](docs/assets/module-12.svg) |
+| Save management | 2.8% | ![47.5%](docs/assets/module-13.svg) |
+| Mods | 2.8% | ![51.7%](docs/assets/module-14.svg) |
+| Launcher | 2.4% | ![49.2%](docs/assets/module-15.svg) |
 | Updates | 2.4% | ![30.0%](docs/assets/module-16.svg) |
-| Performance tools | 4.0% | ![8.3%](docs/assets/module-17.svg) |
-| Stability and CI | 4.0% | ![25.8%](docs/assets/module-18.svg) |
+| Performance tools | 4.0% | ![19.2%](docs/assets/module-17.svg) |
+| Stability and CI | 4.0% | ![32.5%](docs/assets/module-18.svg) |
 
 [Scoring and evidence](docs/STATUS.md) · Includes experimental branches. Windows gameplay unverified.
 
-Cloud checks covered Python, C++ HDR logic, Rust and the launcher frontend. The upstream project reported reaching the opening sequence with a 60 fps target. This fork still needs a full Windows build and gameplay test.
+Cloud checks cover controller selection and remapping, save rotation, mod conflicts, frame-time statistics and the bilingual launcher. [Validation notes](docs/VALIDATION.md) separate portable checks from Windows and GPU acceptance.
 
 **P0** · Validate memory aliasing, F1 settings across restarts and HDR adapter selection on Windows. Test the entire path from setup to first launch before release.
 
