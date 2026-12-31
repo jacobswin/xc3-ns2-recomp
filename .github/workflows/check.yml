@@ -109,10 +109,11 @@ jobs:
         continue-on-error: true
         run: |
           $known = Get-Content tools/ci/ctest_known_failures.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
+          if (!$known) { exit 0 }
           $re = '^(' + ($known -join '|') + ')$'
           $rt = Join-Path $PWD 'third_party/fefw-recomp/runtime'
-          cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -R ""$re"" --timeout 120"
-          exit 0
+          cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -R ""$re"" --no-tests=error --output-on-failure --test-output-size-failed 8192 --timeout 120"
+          exit $LASTEXITCODE
       - name: Compiler cache statistics
         if: always() && steps.scope.outputs.run == 'true'
         shell: pwsh
