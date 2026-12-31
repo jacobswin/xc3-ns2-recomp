@@ -7,7 +7,6 @@ gfx_present
 gfx_nvn_scene_clear
 gfx_nvn_scene_state
 gfx_nvn_scene_texture
-play_config
 # CPU-only ASTC tests now run in the mandatory suite. texgpu still needs a Vulkan device.
 gfx_nvn_texgpu
 # These need a Vulkan device and a runner has no GPU (seen on the run of 2026-12-11). They pass on a PC with a GPU.

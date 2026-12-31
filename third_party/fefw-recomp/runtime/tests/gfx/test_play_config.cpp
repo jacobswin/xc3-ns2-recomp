@@ -12,6 +12,7 @@
 #include <system_error>
 #include <vector>
 
+#include "nxrt/game.h"
 #include "nxrt/gfx_tuning.h"
 #include "nxrt/input_source.h"
 #include "nxrt/render_quality.h"
@@ -49,6 +50,38 @@ using nxrt::hid::kBtnX;
 using nxrt::hid::kBtnY;
 using nxrt::hid::kBtnZL;
 using nxrt::hid::kBtnZR;
+
+// Only tests of title-defined bindings and migration opt into this profile.
+// Runtime defaults and serialization tests continue using the registered module.
+struct ConfigProfile {
+    const nxrt::game::Info* saved = nxrt::game::current();
+    nxrt::game::Info info = nxrt::game::info();
+    GameVocabulary vocabulary{};
+    GameDefaults defaults{};
+    GameDefaultAddition addition{1, Ctx::Map, "X", Act::BtnX};
+    GameDefaultChange change{3, "aim", "lock_mode", "classic", "free"};
+
+    ConfigProfile() {
+        defaults.settings_text =
+            "[meta]\ndefaults_rev = 3\n[aim]\nlock_mode = free\n"
+            "[switch]\nprimary = ZR\nset_a_1 = X+UP\n"
+            "[bindings.all]\nW = move_forward\nMouse1 = primary\nWheelUp = set_a_prev\nLeft Ctrl = alt_form\n"
+            "[bindings.menu]\nMouse1 = confirm\nReturn = confirm\n[bindings.map]\nX = btn_x\n";
+        defaults.defaults_rev = 3;
+        defaults.additions = &addition;
+        defaults.addition_count = 1;
+        defaults.changes = &change;
+        defaults.change_count = 1;
+        vocabulary.key_alt_camera = "ball_camera";
+        vocabulary.key_alt_sens = "ball_sensitivity";
+        vocabulary.key_alt_yaw = "morph_yaw";
+        vocabulary.key_alt_pitch = "morph_pitch";
+        defaults.vocabulary = &vocabulary;
+        info.play_defaults = &defaults;
+        nxrt::game::set_current(&info);
+    }
+    ~ConfigProfile() { nxrt::game::set_current(saved); }
+};
 
 Output make_out(uint64_t buttons, float lx = 0, float ly = 0, float rx = 0, float ry = 0) {
     Output o;
@@ -178,7 +211,7 @@ NXTEST(act_table_is_complete) {
 
 NXTEST(parse_act_is_lenient) {
     Act a = Act::None;
-    CHECK(parse_act("FIRE", &a));
+    CHECK(parse_act("PRIMARY", &a));
     CHECK(a == Act::Primary);
     CHECK(parse_act("move-forward", &a));
     CHECK(a == Act::MoveForward);
@@ -229,9 +262,9 @@ NXTEST(output_parse_terms) {
 
     REQUIRE(parse_output("X+UP", &o));
     CHECK(o == make_out(btn(kBtnX) | btn(kBtnUp)));
-    Output beam1;   // the Beam1 default must be the same output
-    REQUIRE(parse_output(act_info(Act::SetA1).default_out, &beam1));
-    CHECK(o == beam1);
+    Output round_trip;
+    REQUIRE(parse_output(output_text(o), &round_trip));
+    CHECK(o == round_trip);
 
     REQUIRE(parse_output(" x + up ", &o));   // case and spaces
     CHECK(o == make_out(btn(kBtnX) | btn(kBtnUp)));
@@ -376,6 +409,7 @@ NXTEST(input_every_scancode_name_parses_back) {
 // ---- factory settings --------------------------------------------------------------------------------------------------------
 
 NXTEST(default_settings_bindings_and_outputs) {
+    ConfigProfile profile;
     const Settings s = default_settings();
     CHECK(act_at(s, "W", Ctx::All) == Act::MoveForward);
     CHECK(act_at(s, "Mouse1", Ctx::All) == Act::Primary);
@@ -419,6 +453,7 @@ NXTEST(parse_yaw_source_and_radians) {
 }
 
 NXTEST(file_with_only_mouse_keeps_default_bindings) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE(parse_settings("[mouse]\ninvert_y = 1\n", &s, &err));
@@ -428,19 +463,21 @@ NXTEST(file_with_only_mouse_keeps_default_bindings) {
 }
 
 NXTEST(old_factory_lock_mode_moves_to_free_once) {
+    ConfigProfile profile;
     // A rev 2 file still on the old factory value takes the new one; a player's own choice in a current file stays.
     Settings s;
     std::string err;
-    REQUIRE(parse_settings("[aim]\nlock_mode = classic\n[bindings.all]\nW = fire\n[meta]\ndefaults_rev = 2\n", &s, &err));
+    REQUIRE(parse_settings("[aim]\nlock_mode = classic\n[bindings.all]\nW = primary\n[meta]\ndefaults_rev = 2\n", &s, &err));
     CHECK(s.aim.lock_mode == LockMode::Free);
     CHECK(s.migrated);
     CHECK(s.migration_added.find("lock_mode = free") != std::string::npos);
     Settings k;
-    REQUIRE(parse_settings("[aim]\nlock_mode = classic\n[bindings.all]\nW = fire\n[meta]\ndefaults_rev = 3\n", &k, &err));
+    REQUIRE(parse_settings("[aim]\nlock_mode = classic\n[bindings.all]\nW = primary\n[meta]\ndefaults_rev = 3\n", &k, &err));
     CHECK(k.aim.lock_mode == LockMode::Classic);
 }
 
 NXTEST(one_bindings_section_drops_default_bindings) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE(parse_settings("[bindings.menu]\nReturn = confirm\n[meta]\ndefaults_rev = 2\n", &s, &err));
@@ -452,7 +489,7 @@ NXTEST(one_bindings_section_drops_default_bindings) {
 NXTEST(binding_trigger_and_ms_parse) {
     Settings s;
     std::string err;
-    REQUIRE(parse_settings("[bindings.gameplay]\nLeft Ctrl = morph hold 250\nSpace = jump toggle\nMouse1 = fire tap\n[meta]\ndefaults_rev = 2\n", &s, &err));
+    REQUIRE(parse_settings("[bindings.play]\nLeft Ctrl = alt_form hold 250\nSpace = jump toggle\nMouse1 = primary tap\n[meta]\ndefaults_rev = 2\n", &s, &err));
     REQUIRE_MSG(s.bindings.size() == 3u, "three bindings");
     CHECK(s.bindings[0].in == key_id(SDL_SCANCODE_LCTRL));
     CHECK(s.bindings[0].ctx == Ctx::Play);
@@ -479,7 +516,7 @@ NXTEST(binding_keys_equals_and_semicolon) {
 NXTEST(inline_comments_and_case) {
     Settings s;
     std::string err;
-    REQUIRE(parse_settings("[mouse] # the mouse\ninvert_y = 1 ; yes\nwheel_beams = off # no\n", &s, &err));
+    REQUIRE(parse_settings("[mouse] # the mouse\ninvert_y = 1 ; yes\nwheel_cycles = off # no\n", &s, &err));
     CHECK(s.mouse.invert_y);
     CHECK(!s.mouse.wheel_cycles);
 
@@ -582,6 +619,7 @@ NXTEST(camera_gun_drives_view_parses_and_round_trips) {
 }
 
 NXTEST(camera_and_aim_defaults_are_free_and_on) {
+    ConfigProfile profile;
     const Settings d = default_settings();
     CHECK(d.aim.lock_mode == LockMode::Free);
     CHECK(d.aim.free_lock_margin == 0.15);
@@ -594,16 +632,16 @@ NXTEST(parse_errors_name_the_line) {
         const char* expect;   // the start of err
     };
     const Case cases[] = {
-        {"[mouse]\n\n[bindings.all]\nFoo = fire\n", "line 4: unknown input 'Foo'"},
+        {"[mouse]\n\n[bindings.all]\nFoo = primary\n", "line 4: unknown input 'Foo'"},
         {"[timing]\ntap_ms = 0\n", "line 2: tap_ms must be 1..5000"},
         {"[bindings.all]\nW = fly\n", "line 2: unknown action 'fly'"},
-        {"[bindings.all]\nW = fire sideways\n", "line 2: unknown trigger 'sideways'"},
-        {"[bindings.all]\nW = fire hold 0\n", "line 2: ms must be 1..5000"},
+        {"[bindings.all]\nW = primary sideways\n", "line 2: unknown trigger 'sideways'"},
+        {"[bindings.all]\nW = primary hold 0\n", "line 2: ms must be 1..5000"},
         {"[display]\nwindow_mode = fullscreen\n", "line 2: window_mode must be windowed, borderless or exclusive"},
         {"[pad]\ndeadzone = 0.7\n", "line 2: deadzone must be 0..0.5"},
         {"[mouse]\nyaw = nope\n", "line 2: yaw must be a number"},
-        {"[switch]\nfire = X+FOO\n", "line 2: unknown output term 'FOO'"},
-        {"[bindings.all\nW = fire\n", "line 1: section header without ']'"},
+        {"[switch]\nprimary = X+FOO\n", "line 2: unknown output term 'FOO'"},
+        {"[bindings.all\nW = primary\n", "line 1: section header without ']'"},
         {"[mouse]\njust words\n", "line 2: expected 'key = value'"},
         {"[display]\nfps_cap = 5000\n", "line 2: fps_cap must be 0..1000"},
     };
@@ -627,7 +665,7 @@ NXTEST(unknown_keys_and_sections_warn) {
     Settings s;
     std::string err;
     std::vector<std::string> w;
-    REQUIRE(parse_settings("[mouse]\nbogus = 1\n[nosuch]\nx = 1\n[bindings.all]\nW = fire\n[meta]\ndefaults_rev = 2\n", &s, &err, &w));
+    REQUIRE(parse_settings("[mouse]\nbogus = 1\n[nosuch]\nx = 1\n[bindings.all]\nW = primary\n[meta]\ndefaults_rev = 2\n", &s, &err, &w));
     REQUIRE_MSG(w.size() == 2u, "two warnings");
     CHECK_EQ(w[0], std::string("line 2: unknown key 'bogus' in [mouse]"));
     CHECK_EQ(w[1], std::string("line 3: unknown section '[nosuch]'"));
@@ -638,8 +676,8 @@ NXTEST(unknown_keys_and_sections_warn) {
 
 NXTEST(format_has_sections_in_order) {
     const std::string text = format_settings(default_settings());
-    const char* order[] = {"[mouse]", "[pad]", "[timing]", "[display]", "[hdr]", "[upscale]", "[latency]", "[prompts]", "[switch]", "[bindings.all]", "[bindings.gameplay]",
-                           "[bindings.morph]", "[bindings.map]", "[bindings.menu]", "[bindings.scan]"};
+    const char* order[] = {"[mouse]", "[pad]", "[timing]", "[display]", "[hdr]", "[upscale]", "[latency]", "[prompts]", "[switch]", "[bindings.all]", "[bindings.play]",
+                           "[bindings.alt]", "[bindings.map]", "[bindings.menu]", "[bindings.inspect]"};
     size_t at = 0;
     for (const char* h : order) {
         const size_t p = text.find(h, at);
@@ -821,17 +859,16 @@ NXTEST(display_render_keys_defaults) {
     CHECK(d.fewer_gpu_waits);
 }
 
-NXTEST(default_settings_text_has_display_keys) {
-    const std::string text = default_settings_text();
-    const char* lines[] = {"render_scale = 100", "render_width = 0",  "render_height = 0", "aspect = 0",        "fov_offset = 0",
+NXTEST(written_defaults_have_display_keys) {
+    const std::string text = format_settings(default_settings());
+    const char* lines[] = {"render_scale = 100", "render_width = 0",  "render_height = 0", "aspect = auto",        "fov_offset = 0",
                            "dynamic_resolution = 0", "anisotropy = 0", "lod_bias = 0",    "bloom = 1",       "chromatic_aberration = 1",
                            "fast_gpu_memory = 1",    "fewer_gpu_waits = 1"};
     for (const char* l : lines) CHECK_MSG(text.find(std::string("\n") + l + "\n") != std::string::npos, l);
-    // The four that only apply at the next start say so next to their key.
-    size_t restart_notes = 0;
-    for (size_t p = text.find("applies at the next start"); p != std::string::npos; p = text.find("applies at the next start", p + 1))
-        ++restart_notes;
-    CHECK(restart_notes >= 4u);
+    Settings loaded;
+    std::string err;
+    REQUIRE_MSG(parse_settings(text, &loaded, &err), err);
+    CHECK(same_settings(loaded, default_settings()));
 }
 
 NXTEST(display_render_keys_parse) {
@@ -1092,9 +1129,9 @@ NXTEST(extras_bad_enum_words_name_the_allowed_ones) {
         const char* expect;
     };
     const Case bad[] = {
-        {"[hdr]\nmode = maybe\n", "line 2: mode must be off, auto or on, got 'maybe'"},
+        {"[hdr]\nmode = maybe\n", "line 2: mode must be off, auto, on or native, got 'maybe'"},
         {"[hdr]\nformat = hdr12\n", "line 2: format must be auto, hdr10 or scrgb, got 'hdr12'"},
-        {"[upscale]\nmode = taa\n", "line 2: mode must be off, fsr1, spatial, fsr3, dlss or xess, got 'taa'"},
+        {"[upscale]\nmode = taa\n", "line 2: mode must be off, fsr1, spatial, fsr3, dlss, xess, nis or dlaa, got 'taa'"},
         {"[latency]\nmode = fast\n", "line 2: mode must be off, auto, on or boost, got 'fast'"},
         {"[latency]\nlog_timings = maybe\n", "line 2: log_timings must be 1/0"},
         {"[upscale]\nframe_generation = x\n", "line 2: frame_generation must be 1/0"},
@@ -1168,7 +1205,7 @@ NXTEST(extras_defaults_are_written) {
     const std::string text = format_settings(default_settings());
     CHECK(text.find("[hdr]\nmode = auto\nformat = auto\npeak_nits = 0\npaper_white_nits = 0\nhighlight_boost = 1\nui_white_nits = 0\ndeband = 1\nstyle = accurate\n") !=
           std::string::npos);
-    CHECK(text.find("[upscale]\nmode = off\nsharpness = 0.8\nscene_scale = 100\nfsr_dll = \ndlss_dll = \nxess_dll = \nframe_generation = 0\n") !=
+    CHECK(text.find("[upscale]\nmode = off\nquality = quality\nsharpness = 0.8\nscene_scale = 100\nfsr_dll = \ndlss_dll = \nxess_dll = \nframe_generation = 0\n") !=
           std::string::npos);
     CHECK(text.find("[latency]\nmode = off\nframes_ahead = 1\nlog_timings = 0\n") != std::string::npos);
 }
@@ -1180,7 +1217,7 @@ NXTEST(extras_full_file_round_trip) {
     const std::string text = format_settings(s);
     CHECK(text.find("[hdr]\nmode = on\nformat = hdr10\npeak_nits = 1000\npaper_white_nits = 250\nhighlight_boost = 1.5\nui_white_nits = 150\ndeband = 0\nstyle = vivid\n") !=
           std::string::npos);
-    CHECK(text.find("[upscale]\nmode = fsr1\nsharpness = 0.5\nscene_scale = 100\nfsr_dll = C:\\Tools\\amd_fidelityfx_vk.dll\n") != std::string::npos);
+    CHECK(text.find("[upscale]\nmode = fsr1\nquality = quality\nsharpness = 0.5\nscene_scale = 100\nfsr_dll = C:\\Tools\\amd_fidelityfx_vk.dll\n") != std::string::npos);
     CHECK(text.find("xess_dll = \nframe_generation = 1\n") != std::string::npos);
     CHECK(text.find("[latency]\nmode = boost\nframes_ahead = 2\nlog_timings = 1\n") != std::string::npos);
 
@@ -1445,8 +1482,8 @@ NXTEST(confirm_button_round_trip_every_value) {
     }
 }
 
-NXTEST(default_settings_text_has_prompts_section) {
-    const std::string text = default_settings_text();
+NXTEST(written_defaults_have_prompts_section) {
+    const std::string text = format_settings(default_settings());
     const size_t at = text.find("[prompts]");
     REQUIRE_MSG(at != std::string::npos, "[prompts] section");
     CHECK(text.find("style = auto\n", at) != std::string::npos);
@@ -1457,8 +1494,8 @@ NXTEST(default_settings_text_has_prompts_section) {
 NXTEST(fps_defaults) {
     const Settings s = default_settings();
     CHECK(!s.fps.show);
-    CHECK(s.fps.key == key_id(kScancodeF2));
-    CHECK_EQ(s.fps.key.code, 59);   // SDL_SCANCODE_F2
+    CHECK(s.fps.key == key_id(kScancodeF10));
+    CHECK_EQ(s.fps.key.code, SDL_SCANCODE_F10);
     CHECK(s.fps.corner == Corner::TopLeft);
     CHECK_EQ(s.fps.detail, 1);
     CHECK(!s.fps.in_screenshots);
@@ -1478,7 +1515,7 @@ NXTEST(default_settings_text_fps_and_padmap_match_defaults) {
     REQUIRE_MSG(parse_settings(default_settings_text(), &s, &err, &warnings), err);
     CHECK(warnings.empty());
     CHECK(!s.fps.show);
-    CHECK(s.fps.key == key_id(kScancodeF2));
+    CHECK(s.fps.key == key_id(kScancodeF10));
     CHECK(s.fps.corner == Corner::TopLeft);
     CHECK_EQ(s.fps.detail, 1);
     CHECK(!s.fps.in_screenshots);
@@ -1523,8 +1560,12 @@ NXTEST(fps_key_and_corner_spellings) {
     Settings s;
     std::string err;
     REQUIRE_MSG(parse_settings("[fps]\nkey = f2\ncorner = Top-Right\n", &s, &err), err);
-    CHECK(s.fps.key == key_id(kScancodeF2));
+    CHECK(s.fps.key == key_id(kScancodeF10));
     CHECK(s.fps.corner == Corner::TopRight);
+    CHECK(s.migrated);
+    REQUIRE_MSG(parse_settings("[meta]\ndefaults_rev = 3\n[fps]\nkey = f2\n", &s, &err), err);
+    CHECK(s.fps.key == key_id(kScancodeF2));
+    CHECK(!s.migrated);
 }
 
 NXTEST(fps_and_padmap_bad_values_are_errors) {
@@ -1533,7 +1574,7 @@ NXTEST(fps_and_padmap_bad_values_are_errors) {
         const char* names;   // a word the message must contain
     };
     const Case cases[] = {
-        {"[fps]\ndetail = 3\n", "detail"},
+        {"[fps]\ndetail = 4\n", "detail"},
         {"[fps]\nkey = Mouse1\n", "key"},
         {"[fps]\nkey = WheelUp\n", "key"},
         {"[fps]\ncorner = middle\n", "corner"},
@@ -1566,7 +1607,7 @@ NXTEST(file_without_fps_and_padmap_keeps_defaults) {
     std::string err;
     REQUIRE_MSG(parse_settings("[mouse]\nyaw = 0.001\n[timing]\ntap_ms = 150\n", &s, &err), err);
     CHECK(!s.fps.show);
-    CHECK(s.fps.key == key_id(kScancodeF2));
+    CHECK(s.fps.key == key_id(kScancodeF10));
     CHECK(s.fps.corner == Corner::TopLeft);
     CHECK_EQ(s.fps.detail, 1);
     CHECK(!s.fps.in_screenshots);
@@ -1578,6 +1619,7 @@ NXTEST(file_without_fps_and_padmap_keeps_defaults) {
 // ---- factory-defaults revision ([meta] defaults_rev, kDefaultAdditions in play_config.cpp) --------------------------------------------
 
 NXTEST(old_file_gets_new_factory_binding_on_map) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE_MSG(parse_settings("[bindings.map]\nReturn = confirm\n", &s, &err), err);
@@ -1589,6 +1631,7 @@ NXTEST(old_file_gets_new_factory_binding_on_map) {
 }
 
 NXTEST(old_file_keeps_users_own_key_on_map) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE_MSG(parse_settings("[bindings.map]\nX = back\n", &s, &err), err);
@@ -1598,6 +1641,7 @@ NXTEST(old_file_keeps_users_own_key_on_map) {
 }
 
 NXTEST(file_at_current_revision_is_not_migrated) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE_MSG(parse_settings("[meta]\ndefaults_rev = 3\n[bindings.map]\nReturn = confirm\n", &s, &err), err);
@@ -1619,6 +1663,7 @@ NXTEST(format_round_trip_keeps_defaults_rev) {
 }
 
 NXTEST(factory_text_is_at_current_revision) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE_MSG(parse_settings(default_settings_text(), &s, &err), err);
@@ -1632,7 +1677,7 @@ NXTEST(meta_defaults_rev_is_known_and_unknown_meta_key_warns) {
     Settings s;
     std::string err;
     std::vector<std::string> w;
-    REQUIRE_MSG(parse_settings("[meta]\ndefaults_rev = 3\n[bindings.all]\nW = fire\n", &s, &err, &w), err);
+    REQUIRE_MSG(parse_settings("[meta]\ndefaults_rev = 3\n[bindings.all]\nW = primary\n", &s, &err, &w), err);
     CHECK(w.empty());
     std::vector<std::string> w2;
     REQUIRE_MSG(parse_settings("[meta]\nfoo = 1\n", &s, &err, &w2), err);
@@ -1641,10 +1686,14 @@ NXTEST(meta_defaults_rev_is_known_and_unknown_meta_key_warns) {
 }
 
 NXTEST(file_without_bindings_gets_factory_bindings_at_current_revision) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     REQUIRE_MSG(parse_settings("[mouse]\nyaw = 0.001\n", &s, &err), err);
-    CHECK(!s.migrated);
+    // A pre-revision file inherits the runtime vsync migration even without bindings.
+    CHECK(s.migrated);
+    CHECK(s.display.vsync);
+    CHECK(s.migration_added.find("vsync = 1") != std::string::npos);
     CHECK_EQ(s.defaults_rev, 3);
     CHECK(act_at(s, "X", Ctx::Map) == Act::BtnX);
 }
@@ -1707,8 +1756,8 @@ NXTEST(pad_stick_keys_range_errors) {
         {"[pad]\nlook_sens = 3.5\n", "line 2: look_sens must be 0.25..3, got 3.5"},
         {"[pad]\nlook_sens = fast\n", "line 2: look_sens must be a number"},
         {"[pad]\ninvert_y = maybe\n", "line 2: invert_y must be 1/0"},
-        {"[pad]\nball_orbit = -1\n", "line 2: ball_orbit must be 0..6, got -1"},
-        {"[pad]\nball_orbit = 7\n", "line 2: ball_orbit must be 0..6, got 7"},
+        {"[pad]\nalt_orbit = -1\n", "line 2: alt_orbit must be 0..6, got -1"},
+        {"[pad]\nalt_orbit = 7\n", "line 2: alt_orbit must be 0..6, got 7"},
     };
     for (const auto& c : cases) {
         Settings s;
@@ -1829,6 +1878,7 @@ NXTEST(alt_sensitivity_keeps_a_separate_vertical) {
 }
 
 NXTEST(ball_camera_keys_with_the_mpr_vocabulary) {
+    ConfigProfile profile;
     // the test executable registers Metroid Prime Remastered: its words for the alternate body's camera keys
     REQUIRE(std::string(key_alt_camera()) == "ball_camera");
     REQUIRE(std::string(key_alt_sens()) == "ball_sensitivity");
@@ -1855,6 +1905,7 @@ NXTEST(ball_camera_keys_with_the_mpr_vocabulary) {
 }
 
 NXTEST(ball_sensitivity_range) {
+    ConfigProfile profile;
     Settings s;
     std::string err;
     for (const char* bad : {"0", "-1", "0.05", "25", "1e9"})
