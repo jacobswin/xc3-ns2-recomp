@@ -121,6 +121,7 @@ const SECTIONS = [
   {
     title: 'settings.sec.launcher', icon: 'wrench', file: 'config',
     fields: [
+      { id: 'lang', type: 'language', label: 'settings.language' },
       { id: 'repo_dir', type: 'path', label: 'settings.repoDir.label', sec: '', key: 'repo_dir', def: '', placeholder: 'settings.repoDir.placeholder', hint: 'settings.repoDir.hint' },
       { id: 'game_dir', type: 'path', label: 'settings.gameDir.label', sec: '', key: 'game_dir', def: '', placeholder: 'settings.gameDir.placeholder', hint: 'settings.gameDir.hint' },
       { id: 'jobs', type: 'number', label: 'settings.jobs.label', sec: '', key: 'jobs', def: '0', min: 0, max: 256, hint: 'settings.jobs.hint' },
@@ -134,8 +135,8 @@ const truthy = (v) => ['1', 'true', 'yes', 'on'].includes(String(v).trim().toLow
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const fwd = (s) => String(s).trim().replace(/\\/g, '/');
 
-/** An option label: a dotted name is a key, anything else ("720p", "DLAA") is shown as written. */
-const optName = (label) => (String(label).includes('.') ? t(label) : label);
+// Keep literal values such as 720p when the active pack has no translation.
+const optName = (label) => t(String(label));
 
 export async function render(el, ctx) {
   const [cfg, status] = await Promise.all([api('get_config'), api('game_status')]);
@@ -233,7 +234,7 @@ export async function render(el, ctx) {
           <span class="dim">${esc(barText(n))}</span>
           <div class="row">
             <button class="btn quiet" id="revert" ${n ? '' : 'disabled'}>${icon('undo-2')}${esc(t('common.revert'))}</button>
-            <button class="btn" id="save-play">Save &amp; play</button>
+            <button class="btn" id="save-play">${esc(t('settings.savePlay'))}</button>
             <button class="btn primary" id="save" ${n ? '' : 'disabled'}>${icon('save')}${esc(t('common.save'))}</button>
           </div>
         </div>
@@ -290,16 +291,22 @@ export async function render(el, ctx) {
    */
   async function liveLang(code) {
     if (code === getLang()) return;
-    const keep = { ...model };
+    const picker = el.querySelector('[data-f=lang]');
+    const page = picker.closest('.page');
+    page.inert = true;
+    picker.disabled = true;
     try {
       await api('save_config', { config: { ...cfg, lang: code } });
     } catch (e) {
+      picker.value = getLang();
+      picker.disabled = false;
+      page.inert = false;
       toast(errText(e), 'error');
       return;
     }
     cfg.lang = code;
     await setLang(code, () => {
-      for (const id of Object.keys(keep)) model[id] = keep[id];
+      if (!picker.isConnected) { ctx.redraw(); return; }
       // The switch was saved above, so it is not a pending edit: the picker shows the new language and the
       // save bar does not count it. Everything else keeps the value it had before the switch.
       model.lang = code;
@@ -478,12 +485,9 @@ export async function render(el, ctx) {
       const part = input.dataset.part;
       const onChange = () => {
         const v = input.type === 'checkbox' ? input.checked : input.value;
+        if (f.type === 'language') return liveLang(v);
         if (part) model[f.id] = { ...model[f.id], [part]: v };
         else model[f.id] = f.type === 'range' ? parseInt(v, 10) : v;
-        if (f.type === 'language') {
-          liveLang(v);
-          return;
-        }
         if (f.type === 'range') {
           el.querySelector(`[data-readout="${f.id}"]`).textContent = `${model[f.id]}${optName(f.unit || '%')}`;
           updateBar();

@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { zh } from './locales/zh.js';
 import { en } from './locales/en.js';
 
 /*
@@ -15,11 +16,11 @@ import { en } from './locales/en.js';
  * never change how the launcher works. A file that does not parse is skipped.
  */
 
-const BUILTIN = { en };
+const BUILTIN = Object.assign(Object.create(null), { en, [zh.code]: zh });
 
 let current = 'en';
 let table = en.strings;
-let langs = [{ code: 'en', name: en.name }];
+const langs = Object.values(BUILTIN).map(({code, name}) => ({code, name}));
 
 /** The active language code. */
 export const getLang = () => current;
@@ -35,8 +36,8 @@ export const langName = (code) => (langs.find((l) => l.code === code) || {}).nam
  * Falls back to English, then to the key itself, so a missing entry is visible but harmless.
  */
 export function t(key, vars) {
-  let s = table[key];
-  if (s === undefined) s = en.strings[key];
+  let s = Object.hasOwn(table, key) ? table[key] : undefined;
+  if (s === undefined && Object.hasOwn(en.strings, key)) s = en.strings[key];
   if (s === undefined) return key;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : String(vars[k])));
   return s;
