@@ -1,3 +1,4 @@
+import {bindWallpaper, wallpaperField} from '../wallpaper.js';
 import { monitor } from './device.js';
 import { extraSections } from './fields.js';
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
@@ -229,7 +230,7 @@ export async function render(el, ctx) {
         ${status.state === 'running' ? `<div class="banner warn">${icon('triangle-alert')}<div>${esc(t('settings.gameRunning'))}</div></div>` : ''}
         ${!data.controls_exists ? `<div class="banner info">${icon('info')}<div>${esc(t('settings.noControlsBefore'))}<code>${esc(data.game_dir)}</code>${esc(t('settings.noControlsAfter'))}</div></div>` : ''}
         <div class="row wrap tabs">${SECTIONS.map((s,i)=>`<button class="btn ${tab===i?'primary':''}" data-tab="${i}">${esc(t(s.title))}</button>`).join('')}</div>
-        ${SECTIONS.map((s,i) => `<div class="card" data-panel="${i}" ${i===tab?'':'hidden'}><h2>${icon(s.icon)}${esc(t(s.title))}</h2>${s.title === "Controls" ? '<div id="devices"></div>' : ""}${s.fields.map((f) => fieldHtml({ ...f, file: f.file || s.file })).join('')}</div>`).join('')}
+        ${SECTIONS.map((s,i) => `<div class="card" data-panel="${i}" ${i===tab?'':'hidden'}><h2>${icon(s.icon)}${esc(t(s.title))}</h2>${s.title === 'settings.sec.launcher' ? wallpaperField() : ''}${s.title === "Controls" ? '<div id="devices"></div>' : ""}${s.fields.map((f) => fieldHtml({ ...f, file: f.file || s.file })).join('')}</div>`).join('')}
         <div class="savebar">
           <span class="dim">${esc(barText(n))}</span>
           <div class="row">
@@ -245,6 +246,7 @@ export async function render(el, ctx) {
       el.querySelectorAll('[data-tab]').forEach(n=>n.classList.toggle('primary',n===b));
       el.querySelectorAll('[data-panel]').forEach(n=>n.hidden=Number(n.dataset.panel)!==tab);
     });
+    bindWallpaper(el);
     monitor(el.querySelector("#devices"));
     bind();
     checkFiles();

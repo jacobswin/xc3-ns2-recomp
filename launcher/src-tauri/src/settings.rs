@@ -81,6 +81,41 @@ pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     })
 }
 
+// A fixed sibling of launcher.json keeps isolated installs separate. Only the
+// browser's re-encoded JPEG crosses IPC, never a filename, URL or original file.
+const MAX_WALLPAPER: usize = 6 * 1024 * 1024;
+
+fn valid_wallpaper(value: &str) -> bool {
+    value.len() <= MAX_WALLPAPER && value.starts_with("/9j/") && value.len() % 4 == 0
+        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+}
+
+pub fn load_wallpaper(config: &Path) -> Result<Option<String>, String> {
+    use std::io::{ErrorKind, Read};
+    let file = match fs::File::open(config.with_file_name("wallpaper.jpg.b64")) {
+        Ok(f) => f,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut data = String::new();
+    file.take(MAX_WALLPAPER as u64 + 1).read_to_string(&mut data).map_err(|e| e.to_string())?;
+    if !valid_wallpaper(&data) { return Err("Invalid wallpaper".into()); }
+    Ok(Some(data))
+}
+
+pub fn save_wallpaper(config: &Path, jpeg: Option<&str>) -> Result<(), String> {
+    let path = config.with_file_name("wallpaper.jpg.b64");
+    match jpeg {
+        Some(value) if valid_wallpaper(value) => write_atomic(&path, value),
+        Some(_) => Err("Invalid wallpaper".into()),
+        None => match fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e.to_string()),
+        },
+    }
+}
+
 fn baseline_game_ini() -> Ini {
     let mut ini = Ini::parse(
         "; nxrt.ini: settings of the XC3 NS2 recomp runtime. The launcher writes the [fs] and [aoc] paths and the keys the settings page owns; every other line is left as it is.\n",
@@ -259,6 +294,38 @@ mod tests {
         let dir = launcher_config_dir(&root, || panic!("shared settings accessed")).unwrap();
         assert_eq!(dir, root.join("work").join("launcher"));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn wallpaper_uses_only_the_isolated_sibling_and_reset_keeps_config() {
+        let root = tmp("wallpaper");
+        let cfg = root.join("work/launcher/launcher.json");
+        let shared = root.join("launcher.json");
+        write_atomic(&cfg, "{}").unwrap();
+        assert_eq!(load_wallpaper(&cfg).unwrap(), None);
+        save_wallpaper(&cfg, Some("/9j/2Q==")).unwrap();
+        assert!(save_wallpaper(&cfg, Some("https://example.invalid/")).is_err());
+        assert_eq!(load_wallpaper(&cfg).unwrap().as_deref(), Some("/9j/2Q=="));
+        assert_eq!(load_wallpaper(&shared).unwrap(), None);
+        save_wallpaper(&cfg, None).unwrap();
+        save_wallpaper(&cfg, None).unwrap();
+        assert_eq!(load_wallpaper(&cfg).unwrap(), None);
+        assert_eq!(fs::read_to_string(cfg).unwrap(), "{}");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn wallpaper_rejects_corrupt_or_oversized_storage() {
+        let root = tmp("wallpaper-bounds");
+        let cfg = root.join("launcher.json");
+        let path = root.join("wallpaper.jpg.b64");
+        fs::write(&path, "/9j/\\bad").unwrap();
+        assert!(load_wallpaper(&cfg).is_err());
+        let oversized = "/9j/".repeat(MAX_WALLPAPER / 4 + 1);
+        assert!(save_wallpaper(&cfg, Some(&oversized)).is_err());
+        fs::write(path, oversized).unwrap();
+        assert!(load_wallpaper(&cfg).is_err());
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

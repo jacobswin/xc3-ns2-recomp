@@ -1,4 +1,5 @@
 import './theme.css';
+import {loadWallpaper} from './wallpaper.js';
 import { startNavigation } from './pad-navigation.js';
 import './layout.css';
 import './components.css';
@@ -109,6 +110,7 @@ async function boot() {
   }
   await initLang(() => redrawForLang(), cfg.lang);
   drawShell();
+  await loadWallpaper();
   // first run: no game files chosen yet
   updates.autoCheck();
   gameRunning = (await api('game_status').catch(() => null))?.state === 'running';

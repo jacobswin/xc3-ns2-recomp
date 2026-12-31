@@ -143,14 +143,14 @@ export async function render(el, ctx) {
   function draw() {
     const ok = report && report.chosen;
     if (!ov.repo_ok) {
-      el.innerHTML = `<div class="page"><div class="hero"><h1>${esc(t('setup.title'))}</h1></div>
+      el.innerHTML = `<div class="page"><div class="hero game-hero setup-hero"><h1>${esc(t('setup.title'))}</h1></div>
         <div class="banner danger">${icon('circle-x')}<div>${esc(t('setup.repoMissing'))}</div></div></div>`;
       refreshIcons();
       return;
     }
     el.innerHTML = `
       <div class="page">
-        <div class="hero">
+        <div class="hero game-hero setup-hero">
           <h1>${esc(ctx.firstRun ? t('setup.titleFirstRun') : t('setup.title'))}</h1>
           <p class="dim">${esc(t('setup.intro'))}</p>
         </div>

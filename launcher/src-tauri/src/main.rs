@@ -440,6 +440,16 @@ fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn load_wallpaper(app: AppHandle) -> Result<Option<String>, String> {
+    settings::load_wallpaper(&config_path(&app)?)
+}
+
+#[tauri::command]
+fn save_wallpaper(app: AppHandle, jpeg: Option<String>) -> Result<(), String> {
+    settings::save_wallpaper(&config_path(&app)?, jpeg.as_deref())
+}
+
+#[tauri::command]
 fn get_overview(app: AppHandle) -> Overview {
     let cfg = load_config(&app);
     match repo_of(&cfg) {
@@ -1093,6 +1103,8 @@ fn main() {
             updater::launcher_update,
             get_config,
             save_config,
+            load_wallpaper,
+            save_wallpaper,
             get_overview,
             pick_folder,
             pick_nup,

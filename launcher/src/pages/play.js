@@ -62,7 +62,6 @@ export async function render(el, ctx) {
         <div class="hero game-hero">
           <small>NINTENDO SWITCH 2 EDITION &nbsp; / &nbsp; v3.0.0</small>
           <h1>Xenoblade Chronicles 3</h1>
-          <p class="dim lead">${esc(t('play.intro'))}</p>
           <p class="faint note">${esc(t('play.footer'))}</p>
         </div>
         ${problems.map((p) => `<div class="banner danger">${icon('circle-x')}<div>${esc(p)}</div></div>`).join('')}
@@ -75,7 +74,7 @@ export async function render(el, ctx) {
               ? `<button class="btn primary big" id="finish-upgrade">${icon('hammer')}${esc(t('play.finishUpgrade'))}</button>
                  <span class="chip warn">${icon('circle-arrow-up')}${esc(t('play.upgradePending'))}</span>`
               : `<button class="btn primary big" id="play" ${ready && !running ? '' : 'disabled'}>${icon('play')}${esc(t(running ? 'play.running' : 'play.title'))}</button>
-                 ${statusChip(status)}`
+                 ${ready || running || status.state === 'exited' ? statusChip(status) : ''}`
           }
         </div>
         ${reportHtml(status)}

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Optional offline smoke test. Build launcher/dist first. Requires Python Playwright and Chromium."""
+import base64
 from pathlib import Path
 import shutil
 from urllib.parse import urlparse
@@ -19,6 +20,12 @@ window.__TAURI_INTERNALS__ = {
     switch (cmd) {
       case 'get_config':
         return JSON.parse(localStorage.cfg || '{"lang":"en","dump_dir":"mock","jobs":2,"repo_dir":"","game_dir":""}');
+      case 'load_wallpaper': return localStorage.wallpaper || null;
+      case 'save_wallpaper':
+        if (window.failArt) throw 'Write failed';
+        if (args.jpeg) localStorage.wallpaper = args.jpeg;
+        else localStorage.removeItem('wallpaper');
+        return;
       case 'game_status': return {state:'ready'};
       case 'get_overview': return {repo_ok:false};
       case 'read_settings': return {game_dir:'Test', game:{}, controls:{}, controls_exists:true};
@@ -120,12 +127,75 @@ def gamepad_navigation(page):
     expect(page.locator("body")).not_to_have_class("pad-nav")
 
 
+def artwork(page):
+    def settings():
+        page.click("[data-page=settings]")
+        page.click('[data-tab="9"]')
+        expect(page.locator(".art-preview")).to_be_visible()
+
+    def background():
+        return page.locator(".game-hero").evaluate("el => getComputedStyle(el).backgroundImage")
+
+    page.wait_for_selector(".game-hero")
+    assert "daybreak-" in background()
+    expect(page.locator("#play")).to_be_disabled()
+    expect(page.get_by_text("Ready", exact=True)).to_have_count(0)
+    settings()
+    reset = page.locator("#art-reset")
+    picker = page.locator("#art-file")
+    expect(reset).to_be_disabled()
+    page.fill("[data-f=jobs]", "7")
+    with page.expect_file_chooser() as chooser:
+        page.click("#art-choose")
+    chooser.value.set_files(next((DIST / "assets").glob("daybreak-*.webp")))
+    expect(reset).to_be_enabled()
+    expect(page.locator("[data-f=jobs]")).to_have_value("7")
+    original = page.evaluate("localStorage.wallpaper")
+    assert original.startswith("/9j/") and "daybreak" not in original
+    assert page.evaluate("localStorage.edits === undefined")
+    page.reload()
+    page.wait_for_selector(".game-hero")
+    assert "data:image/jpeg;base64," in background()
+    page.click("[data-page=setup]")
+    assert "data:image/jpeg;base64," in background()
+    settings()
+    picker.set_input_files({"name":"fake.png","mimeType":"image/png","buffer":b"<svg/>"})
+    expect(page.locator(".toast.error")).to_contain_text("valid JPG")
+    page.evaluate("window.failArt=true")
+    reset.click()
+    expect(page.get_by_text("Could not save artwork.", exact=False)).to_be_visible()
+    assert page.evaluate("localStorage.wallpaper") == original
+    page.evaluate("window.failArt=false")
+    picker.set_input_files(next((DIST / "assets").glob("icon-*.png")))
+    page.wait_for_function("prior => localStorage.wallpaper !== prior", arg=original)
+    png_copy = page.evaluate("localStorage.wallpaper")
+    picker.set_input_files({"name":"local.jpg", "mimeType":"image/jpeg", "buffer":base64.b64decode(original)})
+    page.wait_for_function("prior => localStorage.wallpaper !== prior", arg=png_copy)
+    reset.click()
+    expect(reset).to_be_disabled()
+    assert page.evaluate("!localStorage.wallpaper")
+    page.reload()
+    page.wait_for_selector(".game-hero")
+    assert "daybreak-" in background()
+    page.evaluate("localStorage.wallpaper='/9j/2Q=='")
+    page.reload()
+    expect(page.locator(".toast.error")).to_contain_text("default artwork")
+    assert "daybreak-" in background()
+    expect(page.locator("#play")).to_be_disabled()
+    expect(page.get_by_text("Ready", exact=True)).to_have_count(0)
+    settings()
+    reset.click()
+    expect(reset).to_be_disabled()
+    page.reload()
+
+
 def smoke(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route("**/*", route_local)
     page.add_init_script(MOCK)
     page.goto(ORIGIN)
+    artwork(page)
     gamepad_navigation(page)
     page.click("[data-page=settings]")
     expect(page.locator("[data-tab]")).to_have_count(10)
@@ -184,7 +254,7 @@ def smoke(page):
     expect(page.locator("#overlaps")).to_contain_text("<img>.bin")
     expect(page.locator("#overlaps img")).to_have_count(0)
     assert not errors, errors
-    print("PASS: mock IPC, language persistence, controller navigation and hotplug, remap edit, update consent and conflict preview")
+    print("PASS: mock IPC, local wallpaper and fallback, language persistence, controller navigation and hotplug, remap edit, update consent and conflict preview")
 
 
 if __name__ == "__main__":

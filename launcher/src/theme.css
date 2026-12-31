@@ -3,10 +3,7 @@
  * is defined here and nowhere else. layout.css and components.css only reference var(--...).
  * To re-theme, edit this file (or add a [data-theme="name"] block and set it on <html>).
  *
- * Background slot (behind everything):
- *   image: set --bg-image: url("/themes/my-art.jpg");  (put the file in public/themes/)
- *   video: in index.html, set the src of #bg-video and remove its "hidden" attribute.
- *   --bg-overlay keeps text readable over art; lower its alpha for a brighter picture.
+ * The local wallpaper overrides --art only after a successful save or decode.
  */
 
 :root {
@@ -35,9 +32,10 @@
   --color-focus: #1667c4;
 
   /* background slot */
-  --bg-image: none;
+  --art-position: center 5%;
+  --art: url("./assets/daybreak.webp");
   --bg-size: cover;
-  --bg-position: center;
+  --bg-position: center top;
   --bg-overlay: rgba(191, 227, 247, 0.86);
 
   /* type */
@@ -105,7 +103,7 @@ html.cjk {
   --color-ok: #79e1a4;
   --color-danger: #ff9c9c;
   --color-warn: #f5cc87;
-  --bg-overlay: radial-gradient(ellipse at 80% 0%,#19384a,transparent 65%);
+  --bg-overlay: linear-gradient(165deg, #091624de, #0c1520ed 70%);
   --shadow-card: 0 8px 24px #0002;
 }
 #nav { background:#0a141fee; overflow-y:auto; }
@@ -113,8 +111,27 @@ html.cjk {
 .brand strong { font:italic bold 42px Georgia,serif; letter-spacing:-3px; }
 .brand strong span { color:#ff586e }
 .brand small, .game-hero small { letter-spacing:.22em; font-size:11px; color:var(--color-accent) }
-.game-hero { padding:32px 24px; border-radius:16px; background:linear-gradient(105deg,#112a39 24%,#12344ad9 66%,#428b9326), repeating-linear-gradient(135deg,#204859 0 2px,transparent 2px 22px); border:1px solid #426176; }
-.game-hero h1 { font:normal 34px Georgia,serif; margin:12px 0; }
+:root.has-wallpaper { --art-position: center; }
+#app .game-hero {
+  min-height: clamp(220px, 34vh, 320px);
+  padding: clamp(20px, 3vw, 32px);
+  justify-content: flex-end;
+  border-radius: 18px;
+  border: 1px solid #9bd9ff45;
+  box-shadow: var(--shadow-card);
+  background: linear-gradient(0deg, #061222f5, #061222c4 36%, transparent 78%),
+              linear-gradient(100deg, #05152973, transparent 78%),
+              var(--art) var(--art-position) / cover;
+  text-shadow: 0 1px 6px #000b;
+}
+#app .game-hero h1 { font: normal clamp(32px, 4vw, 46px)/1.08 Georgia, serif; letter-spacing: -.025em; }
+#app .game-hero p { color: #e1edf8; font-size: 14px; max-width: 62ch; }
+#app .game-hero small { color: #a3f4ec; font-weight: bold; }
+#app .setup-hero { padding-top: 100px; background-image: linear-gradient(0deg,#061222fa,#061222c9 47%,transparent 88%), var(--art); background-size: cover; background-position: var(--art-position); }
+#app .setup-hero h1 { font: bold clamp(24px, 2.7vw, 34px)/1.2 var(--font-ui); }
+.art-preview { aspect-ratio: 16/9; background: var(--art) center / cover; border-radius: 12px; border: 1px solid var(--color-border); }
+.art-field .btn { padding: 8px 10px; font-size: 14px; }
+@media (max-width:900px) { .art-preview { max-width: 320px; } }
 #app .nav-item.active { color:var(--color-accent); box-shadow:inset 3px 0; }
 #app .card[hidden] { display:none; }
 #app .savebar { bottom:0; flex-wrap:wrap; gap:8px; z-index:2; }
