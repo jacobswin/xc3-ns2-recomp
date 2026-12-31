@@ -28,7 +28,7 @@ export async function render(el, ctx) {
     }
     page.insertAdjacentHTML('beforeend',mods ?
       `<p class="dim">${label("modsHint")}</p>
-       <div class="row wrap">${button('import_mod',label('import'))} ${button('refresh',label('refresh'))}</div>` :
+       <div class="row wrap">${button('import_mod',label('import'))} ${button('overlaps',label('scan'))} ${button('refresh',label('refresh'))}</div>` :
       `<p class="dim">${label("savesHint")}</p>
        <div class="row wrap">${button('backup',label('backup'))} ${button('import_save',label('import'))} ${button('refresh',label('refresh'))}</div>`);
     items = await run(mods ? 'mods' : 'backups');
@@ -54,6 +54,18 @@ export async function render(el, ctx) {
     try {
       const {action,index} = b.dataset;
       const entry = items[index];
+      if (action === 'overlaps') {
+        page.querySelector('#overlaps')?.remove();
+        const {count, examples} = await run('overlaps');
+        const rows = examples.map(([path, winner, other]) =>
+          `<li><code>${esc(path)}</code> · ${esc(t('library.priority', {winner, other}))}</li>`).join('');
+        page.querySelector('.row').insertAdjacentHTML('afterend',
+          `<div class="card" id="overlaps" role="status" style="overflow-wrap:anywhere">
+            <strong>${esc(t('library.result', {count}))}</strong>
+            ${count ? `<p class="dim">${label('limit')}</p><ol>${rows}</ol>` : ''}
+          </div>`);
+        return;
+      }
       if (action.endsWith('.ini')) file = action;
       else if (action === 'edit') {
         await run(action,file,{original,text:page.querySelector('textarea').value});

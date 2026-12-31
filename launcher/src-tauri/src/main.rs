@@ -630,6 +630,7 @@ async fn manage_library(app: AppHandle, action: String, name: Option<String>, or
         let run = || -> std::io::Result<serde_json::Value> {
             match action.as_str() {
                 "backups" => return Ok(json!(library::backups(&dir)?)),
+                "overlaps" => return Ok(json!(library::overlaps(&dir)?)),
                 "mods" => return Ok(json!(library::mods(&dir)?)),
                 "backup" | "import_save" => library::backup(&dir,source.as_deref(),false)?,
                 "restore" => library::restore(&dir,name)?,

@@ -162,7 +162,20 @@ pub fn backup(dir: &Path, import: Option<&Path>, auto: bool) -> io::Result<()> {
         "manual"
     };
     let tmp = stage(source, &root)?;
-    fs::rename(tmp, root.join(format!("{kind}-{}", stamp())))?;
+    let id = format!("{kind}-{}", stamp());
+    fs::rename(tmp, root.join(&id))?;
+    // Never prune on a failed/empty backup or remove the fresh copy if the clock went backwards.
+    if kind == "auto" {
+        for old in backups(dir)?
+            .into_iter()
+            .filter(|n| n.starts_with("auto-") && *n != id)
+            .skip(4)
+        {
+            let path = root.join(old);
+            folder(&path)?;
+            fs::remove_dir_all(path)?;
+        }
+    }
     Ok(())
 }
 pub fn restore(dir: &Path, id: &str) -> io::Result<()> {
@@ -240,6 +253,101 @@ pub fn mods(dir: &Path) -> io::Result<Vec<(String, bool)>> {
         })
         .collect())
 }
+// Match the runtime's RomFS search order. Validate every intermediate folder
+// before traversing it so a junction cannot redirect a scan outside the mod.
+fn romfs_root(base: &Path) -> io::Result<Option<PathBuf>> {
+    let direct = base.join("romfs");
+    if direct.try_exists()? {
+        folder(&direct)?;
+        return Ok(Some(direct));
+    }
+    let mut fallback = None;
+    'layout: for suffix in ["atmosphere/contents", "contents", ""] {
+        let mut root = base.to_owned();
+        for part in Path::new(suffix).iter() {
+            root.push(part);
+            if !root.try_exists()? {
+                continue 'layout;
+            }
+            folder(&root)?;
+        }
+        let mut candidates = Vec::new();
+        for id in dirs(&root)? {
+            if id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                let path = root.join(&id).join("romfs");
+                if path.try_exists()? {
+                    folder(&path)?;
+                    if id.eq_ignore_ascii_case("010074F013262000") {
+                        return Ok(Some(path));
+                    }
+                    candidates.push((id.to_ascii_lowercase(), path));
+                }
+            }
+        }
+        if suffix.is_empty() || fallback.is_some() {
+            continue;
+        }
+        if let Some((_, p)) = candidates
+            .iter()
+            .find(|(id, _)| id.starts_with("0100ff500e34"))
+        {
+            fallback = Some(p.clone());
+        } else if candidates.len() == 1 {
+            fallback = Some(candidates.remove(0).1);
+        }
+    }
+    Ok(fallback)
+}
+
+#[derive(serde::Serialize, Debug, Default)]
+pub struct Overlap {
+    pub count: usize,
+    pub examples: Vec<(String, String, String)>,
+}
+
+// Report identical logical paths, never host paths. An archive can merge
+// internally, so an overlap is a warning, not proof of an incompatible mod.
+pub fn overlaps(dir: &Path) -> io::Result<Overlap> {
+    let pending = list(&ini(dir)?, "pending_rebuild");
+    let mut seen = std::collections::HashMap::new();
+    let mut report = Overlap::default();
+    for (name, on) in mods(dir)? {
+        if !on || pending.iter().any(|v| v.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        let base = dir.join("mods").join(&name);
+        let Some(root) = romfs_root(&base)? else {
+            continue;
+        };
+        let mut stack = vec![PathBuf::new()];
+        while let Some(rel) = stack.pop() {
+            if rel.components().count() > 48 {
+                return Err(error("Folder nesting limit reached"));
+            }
+            for e in fs::read_dir(root.join(&rel))? {
+                let e = e?;
+                let path = rel.join(e.file_name());
+                if plain(&e.path())?.is_dir() {
+                    stack.push(path);
+                } else if let Some(winner) = seen.get(&path) {
+                    report.count += 1;
+                    if report.examples.len() < 20 {
+                        report.examples.push((
+                            path.to_string_lossy().replace('\\', "/"),
+                            String::clone(winner),
+                            name.clone(),
+                        ));
+                    }
+                } else {
+                    seen.insert(path, name.clone());
+                }
+            }
+        }
+    }
+    report.examples.sort();
+    Ok(report)
+}
+
 pub fn change(dir: &Path, name: &str, action: &str) -> io::Result<()> {
     let names = mods(dir)?;
     let pos = names
@@ -330,6 +438,78 @@ mod tests {
         fs::create_dir(&p).unwrap();
         p
     }
+    #[test]
+    fn prune_only_automatic_after_successful_backup() {
+        let d = temp();
+        let root = child(&d, "save-backups").unwrap();
+        for kind in ["manual", "import", "before", "auto"] {
+            for n in 0..6 {
+                child(&root, &format!("{kind}-{n:019}")).unwrap();
+            }
+        }
+        child(&root, "auto-other").unwrap();
+        let live = child(&d, "save").unwrap();
+        backup(&d, None, true).unwrap();
+        assert_eq!(backups(&d).unwrap().len(), 24);
+        fs::write(live.join("slot"), "test").unwrap();
+        backup(&d, None, true).unwrap();
+        let names = backups(&d).unwrap();
+        assert_eq!(names.len(), 23);
+        assert_eq!(names.iter().filter(|n| n.starts_with("auto-")).count(), 5);
+        assert!(root.join("auto-other").is_dir());
+        assert!(!root.join("auto-0000000000000000001").exists());
+        assert!(root.join("auto-0000000000000000002").exists());
+        assert_eq!(
+            fs::read(root.join(&names[0]).join("slot")).unwrap(),
+            b"test"
+        );
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn conflict_priority_respects_disabled_and_pending_mods() {
+        let d = temp();
+        for (name, prefix) in [
+            ("a", ""),
+            ("b", "contents/010074F013262000"),
+            ("c", "atmosphere/contents/0100FF500E34B001"),
+            ("d", ""),
+        ] {
+            let root = d.join("mods").join(name).join(prefix).join("romfs/data");
+            fs::create_dir_all(&root).unwrap();
+            fs::write(root.join("shared.bin"), name).unwrap();
+        }
+        fs::write(
+            d.join("nxrt.ini"),
+            "[mods]\norder=b,a\ndisabled=c\npending_rebuild=d\n",
+        )
+        .unwrap();
+        let report = overlaps(&d).unwrap();
+        assert_eq!(report.count, 1);
+        assert_eq!(
+            report.examples[0],
+            ("data/shared.bin".into(), "b".into(), "a".into())
+        );
+        change(&d, "a", "up").unwrap();
+        assert_eq!(overlaps(&d).unwrap().examples[0].1, "a");
+        change(&d, "b", "disable").unwrap();
+        assert_eq!(overlaps(&d).unwrap().count, 0);
+        change(&d, "c", "enable").unwrap();
+        assert_eq!(overlaps(&d).unwrap().count, 1);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn scan_rejects_linked_romfs() {
+        let d = temp();
+        let root = d.join("mods/linked");
+        fs::create_dir_all(&root).unwrap();
+        std::os::unix::fs::symlink(&d, root.join("romfs")).unwrap();
+        assert!(overlaps(&d).is_err());
+        fs::remove_dir_all(d).unwrap();
+    }
+
     #[test]
     fn restore_keeps_original_and_rejects_traversal() {
         let d = temp();

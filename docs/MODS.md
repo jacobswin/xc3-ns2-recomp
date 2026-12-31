@@ -5,7 +5,10 @@ vanilla one: the runtime folds the mod's files into the RomFS it hands the game,
 of the executable. Nothing in your dump is changed.
 
 The mod itself is not part of this project: it comes from its own authors, and it has to match the game version (3.0.0).
-The launcher has no mods page yet (#41), so you copy folders by hand.
+Use **Mods → Import folder** for a folder with a direct `romfs/` child. Other supported layouts can be installed by hand.
+**Scan conflicts** compares paths in enabled RomFS trees in priority order and skips mods pending rebuild. It counts
+lower-priority copies and shows up to 20 examples. Shared archive paths can merge. The scan does not inspect code patches
+or send file names anywhere. Refresh and scan again after editing files externally.
 
 ## Game files (RomFS)
 
