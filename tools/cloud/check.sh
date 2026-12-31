@@ -27,7 +27,8 @@ mkdir -p "$OUT/launcher-source"
 git archive "$SHA" launcher | tar -x -C "$OUT/launcher-source"
 cd -- "$OUT/launcher-source/launcher"
 npm ci --ignore-scripts --no-audit --no-fund --cache "$ROOT/cache/npm" --offline
+npm test
 npm run build
 test -s dist/index.html
-printf '\nPASS: source guard, Python tests, portable HDR cases, portable Rust launcher tests, launcher frontend build.\n'
+printf '\nPASS: source guard, Python tests, HDR and pad selection, portable Rust launcher tests, frontend tests and build.\n'
 printf 'NOT RUN: Windows runtime, complete Rust/Tauri backend, game boot and GPU acceptance.\n'

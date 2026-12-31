@@ -62,3 +62,8 @@ __pycache__/
 
 # Local and Codex Cloud toolchains, caches, logs, and test outputs
 /.xc3-cloud/
+
+# Private launcher snapshots and user configuration
+**/save-backups/
+**/config-backups/
+**/xc3-isolated.flag

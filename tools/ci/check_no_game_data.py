@@ -22,7 +22,8 @@ BAD_SUFFIXES = {
     ".spv", ".spvasm", ".sav", ".tmb", ".keys", ".key",
 }
 # directory names that only a local install or an extraction creates
-BAD_DIRS = {"exefs", "romfs", "nup_dump", "shader_cache", "spirv", "shader-blocks", "pkg0", "save", "saves"}
+BAD_DIRS = {"exefs", "romfs", "nup_dump", "shader_cache", "spirv", "shader-blocks", "pkg0", "save", "saves",
+            "save-backups", "config-backups"}
 BAD_PREFIXES = ("xc3/game/", "xc3/build/", "work/")
 BAD_NAMES = {"xc3_boot.exe", "xc3_boot.names", "pipeline_cache.bin", "pipeline_keys.bin"}
 # first bytes of Switch containers and of a SPIR-V module (little endian 0x07230203)

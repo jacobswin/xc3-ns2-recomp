@@ -36,7 +36,8 @@ class P0ArtifactTest(unittest.TestCase):
         path.write_bytes(data)
 
     def test_guard_rejects_local_outputs(self):
-        for rel in ("prod.keys", "Title.KEYS", "save/slot", "xc3/build/lift/main.cpp",
+        for rel in ("prod.keys", "Title.KEYS", "save/slot", "save-backups/manual-123/slot",
+                    "config-backups/123-nxrt.ini", "xc3/build/lift/main.cpp",
                     "xc3_boot.exe", "xc3_boot.names", "pipeline_keys.bin", "shader_cache/data", "file.spv"):
             with self.subTest(rel=rel), contextlib.redirect_stdout(io.StringIO()):
                 self.put(rel)

@@ -17,12 +17,32 @@ function Select-LauncherAsset($release, [version]$current) {
     return @{version=$version; digest=$asset.digest.Substring(7); size=$asset.size}
 }
 
+function Assert-LauncherArchitecture($path) {
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($path))
+    try {
+        if ($reader.ReadUInt16() -ne 0x5a4d) { throw 'Missing MZ header.' }
+        $reader.BaseStream.Position = 60
+        $pe = $reader.ReadUInt32()
+        if ($pe -lt 64 -or $pe + 26 -gt $reader.BaseStream.Length) { throw 'Invalid PE offset.' }
+        $reader.BaseStream.Position = $pe
+        if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) {
+            throw 'Expected a Windows x64 executable.'
+        }
+        $reader.BaseStream.Position = $pe + 22
+        if (($reader.ReadUInt16() -band 0x2002) -ne 2 -or $reader.ReadUInt16() -ne 0x20b) {
+            throw 'Expected a PE32+ application.'
+        }
+    } finally { $reader.Dispose() }
+}
+
 function Test-LauncherFile($current, $path, $asset) {
     $item = Get-Item -LiteralPath $path
     if ($item.Length -ne $asset.size -or $item.LinkType -or
         (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $asset.digest) {
         throw 'Download verification failed.'
     }
+    # Check the executable itself, even when the release asset has the right name.
+    Assert-LauncherArchitecture $path
     $before = Get-AuthenticodeSignature -LiteralPath $current
     $after = Get-AuthenticodeSignature -LiteralPath $path
     if ($before.Status -ne 'Valid' -or $after.Status -ne 'Valid' -or
@@ -37,7 +57,12 @@ function Test-LauncherFile($current, $path, $asset) {
 function Install-LauncherFile($exe, $path) {
     $backup = "$exe.$([guid]::NewGuid()).bak"
     [IO.File]::Replace($path,$exe,$backup)
-    try { Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) }
+    try {
+        $child = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+        if ($child.WaitForExit(10000) -and $child.ExitCode -ne 0) {
+            throw "Updated launcher exited during startup (code $($child.ExitCode))."
+        }
+    }
     catch { [IO.File]::Replace($backup,$exe,"$path.failed"); throw }
 }
 

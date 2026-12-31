@@ -141,7 +141,18 @@ jobs:
         run: |
           npm ci
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
+      - name: Controller selection (MSVC x64)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'controllers'
+          cmake -S tools/cloud/portable -B $dir -G "Visual Studio 17 2022" -A x64 "-DXC3_SOURCE=$PWD"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build $dir --config Release --target xc3_pad_selection
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir $dir -C Release -R '^pad_selection$' --no-tests=error --output-on-failure
       - name: Launcher update policy and rollback
         shell: pwsh
         run: ./tools/ci/test-launcher-update.ps1
@@ -184,7 +195,7 @@ jobs:
         shell: pwsh
         run: python tools/ci/stage_p0.py "$env:RUNNER_TEMP/p0-x64.zip"
       - name: Retain diagnostic components for seven days
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev/p0-validation'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev/p0-validation' || github.ref == 'refs/heads/dev/integration' || github.ref == 'refs/heads/feature/windows-validation')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: p0-x64-${{ github.sha }}
