@@ -227,7 +227,7 @@ impl Default for ManifestGate {
 }
 
 type FileStamp = (Option<std::time::SystemTime>, u64);
-type ManifestCacheKey = (PathBuf, PathBuf, FileStamp, FileStamp, FileStamp, FileStamp, FileStamp, FileStamp);
+type ManifestCacheKey = (PathBuf, PathBuf, [FileStamp; 9]);
 static MANIFEST_GATE_CACHE: Mutex<Option<(ManifestCacheKey, ManifestGate)>> = Mutex::new(None);
 
 pub fn invalidate_manifest_cache() {
@@ -242,12 +242,17 @@ fn manifest_cache_key(repo: &Path, game_dir: &Path) -> ManifestCacheKey {
     (
         repo.to_path_buf(),
         game_dir.to_path_buf(),
-        quick_stamp(&game_dir.join("build").join("install-manifest.json")),
-        quick_stamp(&game_dir.join("setup").join("status.json")),
-        quick_stamp(&game_dir.join("xc3_boot.exe")),
-        quick_stamp(&repo.join("runtime").join("xc3_rt.dll")),
-        quick_stamp(&game_dir.join("xc3_rt.dll")),
-        quick_stamp(&repo.join("tools").join("spirv_harness")),
+        [
+            quick_stamp(&game_dir.join("build").join("install-manifest.json")),
+            quick_stamp(&game_dir.join("setup").join("status.json")),
+            quick_stamp(&game_dir.join("xc3_boot.exe")),
+            quick_stamp(&repo.join("runtime").join("xc3_rt.dll")),
+            quick_stamp(&game_dir.join("xc3_rt.dll")),
+            quick_stamp(&repo.join("tools").join("spirv_harness")),
+            quick_stamp(&game_dir.join("build").join("prefilled")),
+            quick_stamp(&game_dir.join("shader_cache").join("spirv")),
+            quick_stamp(&game_dir.join("shader_cache").join("spirv").join("results.tsv")),
+        ],
     )
 }
 
@@ -844,6 +849,21 @@ pub fn run(shared: &Arc<Shared>, p: &Paths, jobs: usize, emit: &(dyn Fn(Progress
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manifest_cache_tracks_shader_markers() {
+        let root = std::env::temp_dir().join(format!("xc3-cache-{}", std::process::id()));
+        let spirv = root.join("shader_cache/spirv");
+        fs::create_dir_all(&spirv).unwrap();
+        fs::create_dir_all(root.join("build")).unwrap();
+        for file in [root.join("build/prefilled"), spirv.join("results.tsv")] {
+            let before = manifest_cache_key(&root, &root);
+            fs::write(&file, "marker").unwrap();
+            assert_ne!(before, manifest_cache_key(&root, &root));
+            fs::remove_file(file).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn progress_lines() {

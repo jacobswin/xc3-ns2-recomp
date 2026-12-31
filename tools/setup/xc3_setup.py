@@ -1332,6 +1332,34 @@ def _files_equal(a, b):
         return False
 
 
+def obsolete_runtime_dlls(install, previous, current_lower):
+    """Only direct DLL filenames from the prior package belong to runtime cleanup."""
+    if not isinstance(previous, list):
+        return
+    for name in previous:
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9_+-][a-z0-9_.+-]*\.dll", name, re.I | re.ASCII):
+            continue
+        if name.lower() in current_lower:
+            continue
+        target = Path(install) / name
+        if not target.is_symlink() and target.is_file():
+            yield target
+
+
+def cache_shrank(spirv, manifest):
+    """Check a recorded cache floor only once per manifest check, never on the render path."""
+    floor = complete_shader_count(manifest)
+    if not floor:
+        return False
+    with os.scandir(spirv) as entries:
+        for entry in entries:
+            if entry.name.lower().endswith(".spv") and entry.is_file(follow_symlinks=False):
+                floor -= 1
+                if floor == 0:
+                    return False
+    return True
+
+
 def check_package_manifest(repo, install, cpu_var=None, seed_legacy=False, package=False):
     """Compare an install folder against the current package's manifest inputs.
 
@@ -1438,10 +1466,7 @@ def check_package_manifest(repo, install, cpu_var=None, seed_legacy=False, packa
         reasons.append("runtime DLLs out of sync (%s)" % ", ".join(out_of_sync_dlls))
     prev_dlls = manifest.get("runtime_dlls")
     if isinstance(prev_dlls, list):
-        obsolete_dlls = [
-            name for name in prev_dlls
-            if isinstance(name, str) and name.lower() not in cur_dll_lower and (install / name).is_file()
-        ]
+        obsolete_dlls = [p.name for p in obsolete_runtime_dlls(install, prev_dlls, cur_dll_lower)]
         if obsolete_dlls:
             link_stale = True
             reasons.append("obsolete runtime DLLs remain (%s)" % ", ".join(obsolete_dlls))
@@ -1462,6 +1487,9 @@ def check_package_manifest(repo, install, cpu_var=None, seed_legacy=False, packa
     if not scanned or not prefilled.is_file():
         shaders_stale = True
         reasons.append("shader cache or prefill is incomplete")
+    elif cache_shrank(spirv, manifest):
+        shaders_stale = True
+        reasons.append("shader cache smaller than last successful setup")
     elif prev_shaders is not None and prev_shaders != want_shaders:
         shaders_stale = True
         reasons.append("shader translator or archive changed")
@@ -1700,18 +1728,13 @@ def copy_runtime_dlls(r, runtime_dir, install, prev_dlls=None):
         if not r.dry:
             shutil.copy2(str(m), str(Path(install) / m.name))
     removed = []
-    if isinstance(prev_dlls, list):
-        for old_name in prev_dlls:
-            if not isinstance(old_name, str) or old_name.lower() in cur_lower:
+    for target in obsolete_runtime_dlls(install, prev_dlls, cur_lower):
+        if not r.dry:
+            try:
+                target.unlink()
+            except OSError:
                 continue
-            target = Path(install) / old_name
-            if target.is_file():
-                if not r.dry:
-                    try:
-                        target.unlink()
-                    except OSError:
-                        continue
-                removed.append(old_name)
+        removed.append(target.name)
     if removed:
         r.log("  runtime DLLs: %d beside the exe (removed obsolete: %s)" % (n, ", ".join(removed)))
     else:
@@ -2227,14 +2250,22 @@ def step_shaders_package(r, repo, install, py, jobs):
             prev_prefill = want_prefill
         save_install_manifest(install, manifest, dry=r.dry)
 
-    need_refresh = scanned and (prev_shaders != want_shaders)
-    if prev_prefill is not None:
-        prefill_stale = prefilled.is_file() and (prev_prefill != want_prefill or need_refresh)
-    else:
-        # Legacy install whose prefill-stamp.json was already mismatched against the runtime (#83).
-        prefill_stale = prefilled.is_file() and prefill_stamp.is_file() and not link_stamp_matches(prefill_stamp, sig)
+    # A surviving marker plus one file cannot prove the rest of a recorded cache survived.
+    # A full refresh also handles losses confined to runtime blocks, where a missing-only
+    # archive scan can emit nothing and fail before reaching the prefill pass.
+    shrank = scanned and cache_shrank(spirv, manifest)
+    need_refresh = scanned and (prev_shaders != want_shaders or shrank)
+    legacy_mismatch = prev_prefill is None and prefill_stamp.is_file() and not link_stamp_matches(prefill_stamp, sig)
+    inputs_changed = (prev_shaders is not None and prev_shaders != want_shaders) or (
+        prev_prefill is not None and prev_prefill != want_prefill
+    )
+    prefill_stale = prefilled.is_file() and (not scanned or shrank or inputs_changed or legacy_mismatch)
+    if inputs_changed or legacy_mismatch:
+        # A recovered cache at the original size still qualifies for issue #205's shortcut,
+        # but never use a threshold recorded with a different translator or prefill schema.
+        manifest.pop("shader_count", None)
     if prefill_stale:
-        r.log("  shader prefill inputs changed; running the headless prefill pass again (the cache is kept)")
+        r.log("  shader cache or prefill inputs changed; running the headless prefill pass again (the cache is kept)")
         if not r.dry:
             prefilled.unlink(missing_ok=True)
     if scanned and not need_refresh and not r.dry:
@@ -2256,7 +2287,7 @@ def step_shaders_package(r, repo, install, py, jobs):
             return r.end_step("shaders", started, False, "no game data (add-on %d) under %s" % (XC3_DATA_INDEX, dlc_folder(install)))
         n = jobs if jobs > 0 else max(2, (os.cpu_count() or 4) - 1)
         if need_refresh:
-            r.log("  shader translator or archive changed; re-translating archive shaders in-place (append-only; takes about as long as first-time setup)")
+            r.log("  shader cache or inputs changed; re-translating archive shaders in-place (append-only; takes about as long as first-time setup)")
         else:
             r.log("  reading the archive and translating what the cache lacks; this is the long step")
         # The progress filter drops everything that is not a stage line, which also dropped the child's traceback:
