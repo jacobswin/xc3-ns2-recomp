@@ -25,8 +25,12 @@ using play::Settings;
 // Nanoseconds from milliseconds.
 constexpr uint64_t ms(uint64_t v) { return v * 1000000ull; }
 
-// The [timing] defaults (play_types.h), put in front of every test settings text.
-const char* const kTiming = "[timing]\ntap_ms = 200\nhold_ms = 250\ndouble_ms = 300\npulse_ms = 80\n";
+// Generic action slots have no title-specific output. Supply the mapping under test
+// explicitly, without depending on a particular registered game's factory bindings.
+const char* const kTiming =
+    "[timing]\ntap_ms = 200\nhold_ms = 250\ndouble_ms = 300\npulse_ms = 80\n"
+    "[switch]\nprimary = ZR\nsecondary = R\ntarget = ZL\njump = B\nalt_form = Y\nmap = PLUS\n"
+    "set_a_1 = X+UP\nset_a_2 = X+RIGHT\nset_a_3 = X+DOWN\nset_a_4 = X+LEFT\n";
 
 // Parses kTiming plus the given body. A parse error fails the test.
 Settings settings_from(const std::string& body) {
@@ -67,13 +71,13 @@ play::InputId key_in(int scancode) {
 // Left Ctrl is morph in `all` and switched off in the menu.
 const char* const kLayers =
     "[mouse]\nmenu_cursor = 0\n"
-    "[bindings.all]\nMouse1 = fire\nW = move_forward\nLeft Ctrl = morph\n"
+    "[bindings.all]\nMouse1 = primary\nW = move_forward\nLeft Ctrl = alt_form\n"
     "[bindings.menu]\nMouse1 = confirm\nLeft Ctrl = none\n";
 
 }  // namespace
 
 NXTEST(press_key_and_mouse) {
-    Engine e(settings_from("[bindings.all]\nSpace = jump\nMouse1 = fire\n"));
+    Engine e(settings_from("[bindings.all]\nSpace = jump\nMouse1 = primary\n"));
     to_gameplay(e);
     e.key(SDL_SCANCODE_SPACE, true, ms(1100));
     CHECK(has(e.output(ms(1150)), hid::kBtnB));
@@ -86,7 +90,7 @@ NXTEST(press_key_and_mouse) {
 }
 
 NXTEST(tap_pulses_after_quick_release) {
-    Engine e(settings_from("[bindings.all]\nF = missile tap\n"));
+    Engine e(settings_from("[bindings.all]\nF = secondary tap\n"));
     to_gameplay(e);
     e.key(SDL_SCANCODE_F, true, ms(1000));
     CHECK(!has(e.output(ms(1050)), hid::kBtnR));   // while held a tap is not active
@@ -103,7 +107,7 @@ NXTEST(tap_pulses_after_quick_release) {
 }
 
 NXTEST(hold_starts_after_delay) {
-    Engine e(settings_from("[bindings.all]\nLeft Ctrl = morph hold\n"));
+    Engine e(settings_from("[bindings.all]\nLeft Ctrl = alt_form hold\n"));
     to_gameplay(e);   // default hold delay 250 ms
     e.key(SDL_SCANCODE_LCTRL, true, ms(2000));
     CHECK(!has(e.output(ms(2100)), hid::kBtnY));
@@ -118,7 +122,7 @@ NXTEST(hold_starts_after_delay) {
 }
 
 NXTEST(hold_custom_delay) {
-    Engine e(settings_from("[bindings.all]\nLeft Ctrl = morph hold 500\n"));
+    Engine e(settings_from("[bindings.all]\nLeft Ctrl = alt_form hold 500\n"));
     to_gameplay(e);
     e.key(SDL_SCANCODE_LCTRL, true, ms(3000));
     CHECK(!has(e.output(ms(3300)), hid::kBtnY));   // 300 ms: still before the 500 ms delay
@@ -147,7 +151,7 @@ NXTEST(toggle_flips_per_press) {
 }
 
 NXTEST(doubletap_active_only_on_quick_second_press) {
-    Engine e(settings_from("[bindings.all]\nQ = lock_on doubletap\n"));
+    Engine e(settings_from("[bindings.all]\nQ = target doubletap\n"));
     to_gameplay(e);
     // A single press does nothing, before or after its release.
     e.key(SDL_SCANCODE_Q, true, ms(1000));
@@ -170,9 +174,9 @@ NXTEST(doubletap_active_only_on_quick_second_press) {
 }
 
 NXTEST(wheel_notch_pulses_beam_select) {
-    Engine e(settings_from("[bindings.all]\nWheelUp = beam_prev\nWheelDown = beam_next\n"));
+    Engine e(settings_from("[bindings.all]\nWheelUp = set_a_prev\nWheelDown = set_a_next\n"));
     to_gameplay(e);
-    e.wheel(-1, ms(1000));   // WheelDown = beam_next: tracked beam 0 -> 1 (wave, X+RIGHT)
+    e.wheel(-1, ms(1000));   // WheelDown = set_a_next: tracked beam 0 -> 1 (wave, X+RIGHT)
     const uint64_t want = hid::btn(hid::kBtnX) | hid::btn(hid::kBtnRight);
     const EngineOut at40 = e.output(ms(1040));
     CHECK(at40.buttons == want);
@@ -181,7 +185,7 @@ NXTEST(wheel_notch_pulses_beam_select) {
 }
 
 NXTEST(wheel_notches_are_serialised) {
-    Engine e(settings_from("[bindings.all]\nWheelUp = beam_prev\nWheelDown = beam_next\n"));
+    Engine e(settings_from("[bindings.all]\nWheelUp = set_a_prev\nWheelDown = set_a_next\n"));
     to_gameplay(e);
     e.wheel(-1, ms(2000));   // beam 0 -> 1 (X+RIGHT)
     e.wheel(-1, ms(2010));   // beam 1 -> 2 (X+DOWN), 10 ms later
@@ -207,7 +211,7 @@ NXTEST(wheel_non_select_action_is_pulse) {
 }
 
 NXTEST(beam_key_pulses_select_only) {
-    Engine e(settings_from("[bindings.all]\n1 = beam_1\n2 = beam_2\n3 = beam_3\n4 = beam_4\nE = beam_next\nR = beam_prev\n"));
+    Engine e(settings_from("[bindings.all]\n1 = set_a_1\n2 = set_a_2\n3 = set_a_3\n4 = set_a_4\nE = set_a_next\nR = set_a_prev\n"));
     to_gameplay(e);
     // Beam 4 (plasma, X+LEFT), a quick press: tracked beam becomes 3.
     e.key(SDL_SCANCODE_4, true, ms(1000));
@@ -239,7 +243,7 @@ NXTEST(beam_key_pulses_select_only) {
 }
 
 NXTEST(beam_cycle_skips_unowned_beams) {
-    Engine e(settings_from("[bindings.all]\nE = beam_next\nR = beam_prev\n"));
+    Engine e(settings_from("[bindings.all]\nE = set_a_next\nR = set_a_prev\n"));
     to_gameplay(e);
     e.set_cycle_hint(2, 0b0101, ms(0));   // owns beams 0 and 2 only; currently on beam 2
     CHECK(e.tracked_cycle() == 2);
@@ -308,7 +312,7 @@ NXTEST(context_switch_keeps_identical_binding) {
 
 NXTEST(menu_cursor_owns_left_click) {
     // Default menu_cursor = 1: in the menu the left click belongs to the pointer, so a binding of Mouse1 gets nothing there.
-    Engine e(settings_from("[bindings.all]\nMouse1 = fire\n"));
+    Engine e(settings_from("[bindings.all]\nMouse1 = primary\n"));
     CHECK(e.context() == Ctx::Menu);               // engines start in the menu context
     e.mouse_button(1, true, ms(1000));
     CHECK(idle(e.output(ms(1050))));
@@ -349,7 +353,7 @@ NXTEST(stick_diagonal_is_normalised) {
 }
 
 NXTEST(release_all_clears_everything) {
-    Engine e(settings_from("[bindings.all]\nW = move_forward\nMouse1 = fire\nF = missile tap\n"));
+    Engine e(settings_from("[bindings.all]\nW = move_forward\nMouse1 = primary\nF = secondary tap\n"));
     to_gameplay(e);
     e.key(SDL_SCANCODE_W, true, ms(1000));
     e.mouse_button(1, true, ms(1000));
@@ -368,7 +372,7 @@ NXTEST(release_all_clears_everything) {
 }
 
 NXTEST(set_settings_consumes_rebound_held_input) {
-    Engine e(settings_from("[bindings.all]\nMouse1 = fire\nW = move_forward\n"));
+    Engine e(settings_from("[bindings.all]\nMouse1 = primary\nW = move_forward\n"));
     to_gameplay(e);
     e.mouse_button(1, true, ms(1100));
     e.key(SDL_SCANCODE_W, true, ms(1100));
@@ -390,18 +394,18 @@ NXTEST(set_settings_consumes_rebound_held_input) {
 // Probe: a binding added in front of the held key's binding moves that binding's index in Settings::bindings, but the held key's
 // own bindings did not change. play_engine.cpp compares the indices (effective() returns indices), so this is expected to fail.
 NXTEST(set_settings_keeps_unrelated_held_key_when_bindings_shift) {
-    Engine e(settings_from("[bindings.all]\nMouse1 = fire\nW = move_forward\n"));
+    Engine e(settings_from("[bindings.all]\nMouse1 = primary\nW = move_forward\n"));
     to_gameplay(e);
     e.key(SDL_SCANCODE_W, true, ms(1100));
     CHECK(close_to(e.output(ms(1150)).ly, 1.0));
 
-    e.set_settings(settings_from("[bindings.all]\nQ = lock_on\nMouse1 = fire\nW = move_forward\n"), ms(1200));
+    e.set_settings(settings_from("[bindings.all]\nQ = target\nMouse1 = primary\nW = move_forward\n"), ms(1200));
     CHECK_MSG(close_to(e.output(ms(1250)).ly, 1.0), "W is still held and its binding did not change, but it was consumed");
     e.key(SDL_SCANCODE_W, false, ms(1300));
 }
 
 NXTEST(activations_count_edges) {
-    Engine e(settings_from("[bindings.all]\nMouse1 = fire\nF = missile tap\n"));
+    Engine e(settings_from("[bindings.all]\nMouse1 = primary\nF = secondary tap\n"));
     to_gameplay(e);
     CHECK(e.activations(Act::Primary) == 0);
     e.mouse_button(1, true, ms(1100));
@@ -424,6 +428,18 @@ NXTEST(activations_count_edges) {
 NXTEST(default_settings_smoke) {
     Engine e(play::default_settings());
     CHECK(e.context() == Ctx::Menu);
+    CHECK(idle(e.output(ms(900))));
+    e.pulse(Act::Confirm, ms(1000));
+    CHECK(has(e.output(ms(1010)), hid::kBtnA));
+    CHECK(idle(e.output(ms(1400))));
+}
+
+NXTEST(configured_keyboard_and_mouse_smoke) {
+    Engine e(settings_from(
+        "[bindings.play]\nW = move_forward\nMouse1 = primary\nMouse3 = target\nF = secondary\n"
+        "Space = jump\nLeft Ctrl = alt_form\nTab = map\n"
+        "[bindings.menu]\nReturn = confirm\nEscape = back\nQ = btn_l\n"));
+    CHECK(e.context() == Ctx::Menu);
 
     e.set_context(Ctx::Play, ms(1000));
     e.key(SDL_SCANCODE_W, true, ms(1100));
@@ -431,15 +447,15 @@ NXTEST(default_settings_smoke) {
     e.key(SDL_SCANCODE_W, false, ms(1200));
 
     e.mouse_button(1, true, ms(1300));
-    CHECK(has(e.output(ms(1350)), hid::kBtnZR));     // Mouse1 = fire
+    CHECK(has(e.output(ms(1350)), hid::kBtnZR));     // Mouse1 = primary
     e.mouse_button(1, false, ms(1400));
 
     e.mouse_button(3, true, ms(1500));
-    CHECK(has(e.output(ms(1550)), hid::kBtnZL));     // Mouse3 = lock_on
+    CHECK(has(e.output(ms(1550)), hid::kBtnZL));     // Mouse3 = target
     e.mouse_button(3, false, ms(1600));
 
     e.key(SDL_SCANCODE_F, true, ms(1700));
-    CHECK(has(e.output(ms(1750)), hid::kBtnR));      // F = missile (press)
+    CHECK(has(e.output(ms(1750)), hid::kBtnR));      // F = secondary (press)
     e.key(SDL_SCANCODE_F, false, ms(1800));
 
     e.key(SDL_SCANCODE_SPACE, true, ms(1900));
@@ -447,7 +463,7 @@ NXTEST(default_settings_smoke) {
     e.key(SDL_SCANCODE_SPACE, false, ms(2000));
 
     e.key(SDL_SCANCODE_LCTRL, true, ms(2100));
-    CHECK(has(e.output(ms(2150)), hid::kBtnY));      // Left Ctrl = morph (press)
+    CHECK(has(e.output(ms(2150)), hid::kBtnY));      // Left Ctrl = alt_form (press)
     e.key(SDL_SCANCODE_LCTRL, false, ms(2200));
 
     e.key(SDL_SCANCODE_TAB, true, ms(2300));
@@ -471,7 +487,7 @@ NXTEST(default_settings_smoke) {
 NXTEST(select_pulse_survives_a_slow_game_frame) {
     // The game polls once per frame and a frame can take 100 ms or more: a pulse that started and ended between two polls must still be
     // reported once, and two selects must never show in the same poll.
-    Engine e(settings_from("[bindings.all]\n1 = beam_1\n2 = beam_2\n"));
+    Engine e(settings_from("[bindings.all]\n1 = set_a_1\n2 = set_a_2\n"));
     to_gameplay(e);
     e.key(SDL_SCANCODE_1, true, ms(1000));
     e.key(SDL_SCANCODE_1, false, ms(1010));
@@ -489,7 +505,7 @@ NXTEST(select_pulse_survives_a_slow_game_frame) {
 }
 
 NXTEST(select_pulse_holds_for_frame_boundaries_once_they_are_counted) {
-    Engine e(settings_from("[bindings.all]\n2 = beam_2\n"));
+    Engine e(settings_from("[bindings.all]\n2 = set_a_2\n"));
     to_gameplay(e);
     e.frame_tick();
     e.key(SDL_SCANCODE_2, true, ms(1000));

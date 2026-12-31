@@ -10,7 +10,6 @@ gfx_nvn_scene_state
 gfx_nvn_scene_texture
 play_config
 play_engine
-play_pad_live
 play_ui
 launcher_bindings_edit
 launcher_tweaks

@@ -131,5 +131,12 @@ NXTEST(tweaks_factory_file_has_the_section_off) {
     REQUIRE(parse_settings(nxrt::play::default_settings_text(), &s, &err, &w));
     CHECK(!s.tweaks.glow_on);
     CHECK(s.tweaks.suit.mode == GlowMode::Auto && s.tweaks.ball.mode == GlowMode::Auto && s.tweaks.gun.mode == GlowMode::Auto);
-    CHECK(std::string(nxrt::play::default_settings_text()).find("[tweaks]") != std::string::npos);
+    // A module can omit its factory text. The generated controls.ini must still
+    // contain a disabled section and preserve it on the next load.
+    const std::string written = format_settings(s);
+    REQUIRE(written.find("[tweaks]") != std::string::npos);
+    CHECK(written.find("glow_color = off") != std::string::npos);
+    Settings loaded;
+    REQUIRE(parse_settings(written, &loaded, &err, &w));
+    CHECK(!loaded.tweaks.glow_on);
 }

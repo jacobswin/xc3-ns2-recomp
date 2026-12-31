@@ -21,6 +21,7 @@ This directory is a **modified fork** of `Goldoire/fefw-recomp` (the original Gi
 
 | `file` | date | change |
 |---|---|---|
+| `runtime/tests/gfx/test_play_ui.cpp`, `test_play_engine.cpp`, `runtime/tests/launcher/test_tweaks.cpp` | 2026-12-31 | Exercise the six current F1 categories with shoulder input, specify a portable action mapping for engine tests and verify disabled tweaks persist after serialization. |
 | `runtime/tests/gfx/test_play_pad_live.cpp` | 2026-12-31 | Drive the registered frame hook, verify positional face buttons and hot unplug, and probe virtual DualShock 4 and Switch Pro pads alongside DualSense and Xbox. |
 | `runtime/src/mem/memory.cpp` + `runtime/tests/test_memory.cpp` | 2026-12-30 | Reject malformed releases and overlap with free placeholders before calling VirtualFree. Exercise double release and re-reservation across both neighbours (PR81). |
 | `runtime/src/gfx/extras/hdr_live.h` + `runtime/src/gfx/vk_renderer.cpp` + `runtime/tests/gfx/test_hdr_math.cpp` | 2026-12-30 | Apply the PR84 display and adapter checks when switching from forced HDR to Auto via F1. Cache the initial display decision to avoid querying Windows per frame. |

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Play mode settings page (src/gfx/play/play_ui.cpp) drawn headless: ImGui without a renderer or platform backend, a few frames
-// at a time, against a fake host. No input is simulated: tabs are opened through ImGui's tab bar (TabBarQueueFocus).
+// at a time, against a fake host. The category buttons are driven through the same shoulder keys as a real gamepad.
 #include "test_framework.h"
 
 #include <windows.h>
@@ -87,45 +87,44 @@ void run_frames(play::UiHost& host, int n) {
     }
 }
 
-// The tab bar of the settings page inside the Controls window, or nullptr before the first frame.
-ImGuiTabBar* settings_tab_bar() {
-    ImGuiWindow* win = ImGui::FindWindowByName("Controls");
-    return win ? ImGui::TabBarFindByID(win->GetID("settings_tabs")) : nullptr;
-}
-
-// Asks the tab bar to open the named tab at the next frame. A tab's id is its label hashed with the tab bar's id as the seed (the tab
-// bar is on the ID stack while its tabs are drawn). TabBarQueueFocus by name needs a current window, which there is not between frames.
-void open_tab(const char* name) {
-    ImGuiWindow* win = ImGui::FindWindowByName("Controls");
-    ImGuiTabBar* bar = settings_tab_bar();
-    if (win && bar) bar->NextSelectedTabId = ImHashStr(name, 0, win->GetID("settings_tabs"));
-}
-
-// Returns true when the open tab has this name. Checked through the tab bar's selected id.
-bool tab_open(const char* name) {
-    ImGuiTabBar* bar = settings_tab_bar();
-    if (!bar) return false;
-    for (int i = 0; i < bar->Tabs.Size; ++i) {
-        if (bar->Tabs[i].ID == bar->SelectedTabId) return std::strcmp(ImGui::TabBarGetTabName(bar, &bar->Tabs[i]), name) == 0;
+// The category row uses custom buttons, not an ImGui tab bar. Identify the actual
+// rendered child pane by the same category ID stack as pane_begin, independent of locale.
+bool pane_open(const char* category) {
+    ImGuiWindow* parent = ImGui::FindWindowByName("Controls");
+    if (!parent) return false;
+    const ImGuiID pane = ImHashStr("##rows_pane", 0, parent->GetID(category));
+    for (ImGuiWindow* window : ImGui::GetCurrentContext()->Windows) {
+        if (window->Active && window->ParentWindow == parent && window->ChildId == pane) return true;
     }
     return false;
 }
 
-// Draws every tab: one frame so the tabs exist, then each tab is opened in turn with two frames, and checked to be the open one.
-// Returns false when a tab did not open.
 bool draw_all_tabs(play::UiHost& host) {
-    static const char* const kTabs[] = {"Mouse", "Controller", "Display", "Bindings", "Switch layout", "Status"};
-    bool ok = true;
-    run_frames(host, 1);
-    for (const char* t : kTabs) {
-        open_tab(t);
+    static const char* const tabs[] = {"tab_display", "tab_graphics", "tab_audio", "tab_controls", "tab_gameplay", "tab_overlay"};
+    ImGuiIO& io = ImGui::GetIO();
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+    auto press = [&](ImGuiKey key) {
+        io.AddKeyEvent(key, true);
+        run_frames(host, 1);
+        io.AddKeyEvent(key, false);
         run_frames(host, 2);
-        if (!tab_open(t)) {
-            std::printf("    tab did not open: %s\n", t);
-            ok = false;
+    };
+    run_frames(host, 2);
+    // The page persists across contexts. Return to Display before checking the full cycle.
+    for (int i = 0; i < 6 && !pane_open(tabs[0]); ++i) press(ImGuiKey_GamepadL1);
+    for (const char* tab : tabs) {
+        if (!pane_open(tab)) {
+            std::printf("    category did not open: %s\n", tab);
+            return false;
         }
+        press(ImGuiKey_GamepadR1);
     }
-    return ok;
+    if (!pane_open(tabs[0])) return false;
+    press(ImGuiKey_GamepadL1);
+    const bool reverse = pane_open(tabs[5]);
+    press(ImGuiKey_GamepadR1);
+    return reverse && pane_open(tabs[0]);
 }
 
 }  // namespace
