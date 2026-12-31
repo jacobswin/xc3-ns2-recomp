@@ -5,6 +5,7 @@
 // Options (all under [audio], see docs/CONFIG.md): wav_dump (tee every frame into a WAV file), volume (process-wide master volume)
 // and device (which output endpoint the XAudio2 sink plays on).
 #pragma once
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -74,6 +75,9 @@ std::shared_ptr<AudioSink> make_xaudio2_sink();       // src/services/audio_xaud
 // ran dry and the lowest and highest queue level. No output. [audio] sink = paced ([audio] paced_ppm sets the skew); what the tests and
 // the underrun checks run on when no audio device is present. src/services/audio_paced.cpp.
 std::shared_ptr<AudioSink> make_paced_sink(double skew_ppm = 0.0);
+// The same queue with a caller-controlled monotonic clock for deterministic timing tests.
+using PacedNow = std::chrono::steady_clock::time_point (*)();
+std::shared_ptr<AudioSink> make_paced_sink_with_clock(PacedNow now, double skew_ppm = 0.0);
 
 // A sink that forwards everything to `inner` and also writes every frame passed to write() into a 16-bit PCM WAV file at `path`.
 // The file is opened at the rate and channel count of each open(); a later open() with different parameters starts a new file

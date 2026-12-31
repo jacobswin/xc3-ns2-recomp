@@ -504,3 +504,6 @@ git log --oneline 6f1d964..HEAD -- third_party/fefw-recomp
   - `runtime/include/nxrt/play.h`, `runtime/src/gfx/play/play.cpp` expose the 16 configured pad outputs to the external input source without changing the layout of LivePadConfig.
   - `runtime/src/gfx/play/play_ui.cpp` shows connected devices in F1, with neutral position numbers for unknown controllers.
   - `runtime/tests/gfx/test_play_pad.cpp` checks this fork's positional defaults and explicitly checks remaps with both label and position settings.
+
+- **2026-12-31 (paced audio):**
+  - `runtime/include/nxrt/audio_sink.h`, `runtime/src/services/audio_paced.cpp`, `runtime/tests/test_audio_paced.cpp` add a deterministic test clock, reject writes after invalid open and test the queue at exact sample intervals. Production uses the host steady clock.

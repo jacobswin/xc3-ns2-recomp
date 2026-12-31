@@ -30,5 +30,5 @@ npm ci --ignore-scripts --no-audit --no-fund --cache "$ROOT/cache/npm" --offline
 npm test
 npm run build
 test -s dist/index.html
-printf '\nPASS: source guard, Python tests, HDR, pad mapping, orientation, hints and pad selection, portable Rust launcher tests, frontend tests and build.\n'
+printf '\nPASS: source guard, Python tests, HDR, paced audio, pad mapping, orientation, hints and pad selection, portable Rust launcher tests, frontend tests and build.\n'
 printf 'NOT RUN: Windows runtime, complete Rust/Tauri backend, game boot and GPU acceptance.\n'

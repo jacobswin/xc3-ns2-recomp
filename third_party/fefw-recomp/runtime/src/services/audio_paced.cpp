@@ -17,7 +17,7 @@ using Clock = std::chrono::steady_clock;
 
 class PacedSink final : public AudioSink {
 public:
-    explicit PacedSink(double skew_ppm) : skew_(1.0 + skew_ppm / 1e6) {}
+    PacedSink(PacedNow now, double skew_ppm) : now_(now), skew_(1.0 + skew_ppm / 1e6) {}
     ~PacedSink() override { close(); }
 
     bool open(uint32_t sample_rate, uint32_t channels) override {
@@ -26,8 +26,8 @@ public:
         channels_ = channels;
         written_ = played_ = 0.0;
         running_ = starved_ = false;
-        opened_ = true;
-        return sample_rate > 0 && (channels == 2 || channels == 6);
+        opened_ = sample_rate > 0 && (channels == 2 || channels == 6);
+        return opened_;
     }
 
     void close() override {
@@ -52,7 +52,7 @@ public:
         frames_accepted_ += take;
         if (!running_) {
             running_ = true;           // playback starts with the first frames, as a voice does
-            last_ = Clock::now();
+            last_ = now_();
             if (t_first_ == Clock::time_point{}) t_first_ = last_;
         }
         starved_ = false;
@@ -93,7 +93,7 @@ private:
     // by every call, so it is the level just before a refill when the renderer polls the queue each frame.
     void advance() {
         if (!running_) return;
-        const auto now = Clock::now();
+        const auto now = now_();
         const double dt = std::chrono::duration<double>(now - last_).count();
         last_ = now;
         played_ += dt * rate_ * skew_;
@@ -113,6 +113,7 @@ private:
     }
 
     std::mutex mu_;
+    PacedNow now_;
     double skew_;
     uint32_t rate_ = 0, channels_ = 0;
     bool opened_ = false, running_ = false, starved_ = false;
@@ -123,6 +124,12 @@ private:
 
 }  // namespace
 
-std::shared_ptr<AudioSink> make_paced_sink(double skew_ppm) { return std::make_shared<PacedSink>(skew_ppm); }
+std::shared_ptr<AudioSink> make_paced_sink_with_clock(PacedNow now, double skew_ppm) {
+    return std::make_shared<PacedSink>(now ? now : &Clock::now, skew_ppm);
+}
+
+std::shared_ptr<AudioSink> make_paced_sink(double skew_ppm) {
+    return make_paced_sink_with_clock(&Clock::now, skew_ppm);
+}
 
 }  // namespace nxrt::audio

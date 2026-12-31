@@ -14,6 +14,7 @@ enable_testing()
 # Reuse the upstream test cases and runner without building the Windows-only runtime.
 add_executable(xc3_runtime_cases
   "${RT}/tests/test_main.cpp"
+  "${RT}/tests/test_audio_paced.cpp" "${RT}/src/services/audio_paced.cpp" audio_log_stub.cpp
   "${RT}/src/gfx/extras/hdr_math.cpp" "${RT}/tests/gfx/test_hdr_math.cpp"
   "${RT}/src/gfx/play/pad_map.cpp" "${RT}/tests/gfx/test_play_pad.cpp"
   "${RT}/src/gfx/play/pad_orient.cpp" "${RT}/tests/gfx/test_play_orient.cpp"
@@ -22,7 +23,7 @@ target_include_directories(xc3_runtime_cases PRIVATE "${RT}/include" "${RT}/test
 if(UNIX)
   target_compile_options(xc3_runtime_cases PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/posix_runner_compat.h")
 endif()
-foreach(group IN ITEMS hdr_math play_pad play_orient play_hints)
+foreach(group IN ITEMS hdr_math svc_audio_paced play_pad play_orient play_hints)
   add_test(NAME ${group} COMMAND xc3_runtime_cases ${group})
   set_tests_properties(${group} PROPERTIES TIMEOUT 60)
 endforeach()
