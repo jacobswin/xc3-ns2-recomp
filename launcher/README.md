@@ -16,3 +16,15 @@ files and never writes to your .nup. It unpacks your own `.nup` into the install
 The bundled image (`src/assets/daybreak.webp`) is an AI-generated landscape created for this project. The launcher uses no official artwork, game screenshots or remote image sources. The default is embedded in the frontend and works offline.
 
 Choose **Settings → Launcher → Choose image** to replace the Play and Setup artwork and the window background. JPG, PNG and WebP are supported up to 16 MiB and 40 megapixels. The launcher saves a resized JPEG copy (up to 2048 pixels on the longer side) immediately, without the source path or metadata. The copy lives beside `launcher.json` as `wallpaper.jpg.b64`, including under `work/launcher` in isolated installs. **Restore default** removes only the saved copy. No image is uploaded.
+
+### F1 menu language
+
+New installations follow the launcher's resolved display language at game start. The launcher defaults to the
+system display language. The F1 header and **Overlay → Menu language** let you switch immediately, including
+back to **Follow launcher**. The detailed performance HUD follows F1. Game text and voice settings stay independent.
+
+The launcher also exposes this setting under **Settings → Overlay** after the game creates controls.ini.
+The [fps] menu_lang preference accepts auto, en, zh-CN, zh-TW, ja, fr, pt, sv and de. Existing zh and english
+values keep their previous meaning. Use auto to opt back into following the launcher. A standalone runtime
+with no launcher language or an unsupported language falls back to English. External launcher packs do not
+install fonts or translations in the runtime.

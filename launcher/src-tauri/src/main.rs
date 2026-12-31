@@ -872,11 +872,11 @@ fn cancel_setup(state: State<Arc<setup::Shared>>) {
 }
 
 #[tauri::command]
-fn play(app: AppHandle) -> Result<(), String> {
-    start_play(&app, false)
+fn play(app: AppHandle, menu_language: Option<String>) -> Result<(), String> {
+    start_play(&app, false, menu_language)
 }
 
-fn start_play(app: &AppHandle, close_on_exit: bool) -> Result<(), String> {
+fn start_play(app: &AppHandle, close_on_exit: bool, menu_language: Option<String>) -> Result<(), String> {
     let _guard = idle(app)?;
     let cfg = load_config(app);
     let p = paths(&cfg)?;
@@ -895,7 +895,13 @@ fn start_play(app: &AppHandle, close_on_exit: bool) -> Result<(), String> {
         library::backup(&p.game_dir, None, true).map_err(|e|format!("Could not back up saves: {e}"))?;
     }
     settings::ensure_play_paths(&p.game_dir, &p)?;
-    play::start(app, &p, &exe_dir(), cfg.minimize_on_play, &cfg.runner, close_on_exit)
+    // The webview has already resolved Auto. Direct --play starts without a webview.
+    let language = menu_language.or(Some(cfg.lang))
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("auto"))
+        .or_else(locale::system_ui_language)
+        .filter(|s| s.len() < 86 && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_')))
+        .unwrap_or_else(|| "en".into());
+    play::start(app, &p, &exe_dir(), cfg.minimize_on_play, &cfg.runner, close_on_exit, language)
 }
 
 #[tauri::command]
@@ -1080,7 +1086,7 @@ fn main() {
         .manage(Arc::new(fsr::Shared::default()))
         .setup(move |app| {
             if play_on_start {
-                if let Err(error) = start_play(app.handle(), true) {
+                if let Err(error) = start_play(app.handle(), true, None) {
                     app.dialog()
                         .message(error)
                         .title("Could not start Xenoblade Chronicles 3 Recomp")

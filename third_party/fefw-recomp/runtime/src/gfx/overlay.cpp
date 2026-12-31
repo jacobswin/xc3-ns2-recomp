@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dear ImGui overlay (declarations in include/nxrt/overlay.h). ImGui and its Vulkan backend are pinned in cmake/gfx_deps.cmake.
 #include "nxrt/overlay.h"
+#include "play/menu_text.h"
 
 #include <atomic>
 #include <mutex>
@@ -405,7 +406,7 @@ struct Overlay::Impl {
     std::atomic<int> counter_corner{0};
     std::atomic<int> counter_detail{1};
     std::atomic<bool> counter_in_shots{false};
-    std::atomic<bool> counter_lang_zh{true};
+    std::atomic<menu::Language> counter_language{menu::Language::English};
     bool counter_was_on = false;
     bool counter_have_prev = false;
     std::chrono::steady_clock::time_point counter_prev{};
@@ -809,6 +810,9 @@ std::unique_ptr<Overlay> Overlay::create(const Context& ctx, std::string* error)
         // into the same ImFont: a glyph the first font has still wins, and MergeMode only fills the gaps.
         if (font_loaded) {
             static const char* const kMergeFonts[] = {
+                "C:\\Windows\\Fonts\\msjh.ttc",     // Traditional Chinese
+                "C:\\Windows\\Fonts\\YuGothM.ttc",  // Japanese
+                "C:\\Windows\\Fonts\\meiryo.ttc",
                 "C:\\Windows\\Fonts\\malgun.ttf",   // Hangul (Korean)
                 "C:\\Windows\\Fonts\\segoeui.ttf",  // Greek / Cyrillic and the punctuation the CJK faces lack
             };
@@ -949,7 +953,7 @@ void Overlay::set_counter(const CounterConfig& c) {
     s.counter_corner.store(std::clamp(c.corner, 0, 3), std::memory_order_relaxed);
     s.counter_detail.store(std::clamp(c.detail, 0, 3), std::memory_order_relaxed);
     s.counter_in_shots.store(c.in_screenshots, std::memory_order_relaxed);
-    s.counter_lang_zh.store(c.lang_zh, std::memory_order_relaxed);
+    s.counter_language.store(c.language, std::memory_order_relaxed);
     s.counter_show.store(c.show, std::memory_order_relaxed);   // last: the other settings are in place when it turns on
 }
 
@@ -1684,7 +1688,8 @@ void Overlay::Impl::refresh_perf_hud(double now_s) {
 void Overlay::Impl::draw_perf_hud(const FrameInfo& f, double now_s) {
     refresh_perf_hud(now_s);
     ImFont* font = ImGui::GetFont();
-    const bool zh = counter_lang_zh.load(std::memory_order_relaxed);
+    const auto language = counter_language.load(std::memory_order_relaxed);
+    auto tr = [language](const char* zh, const char* en) { return menu::text(language, zh, en); };
     const float sz = std::clamp(std::round(static_cast<float>(f.extent.height) / 68.f), 12.f, 26.f);
     const float line_h = sz * 1.24f;
     const float pad_x = sz * 0.75f;
@@ -1778,7 +1783,7 @@ void Overlay::Impl::draw_perf_hud(const FrameInfo& f, double now_s) {
     else std::snprintf(buf1, sizeof buf1, "--%%");
     draw_c(col1, y, cWhite, buf1);
     if (perf.cpu_game_pct >= 0) {
-        std::snprintf(buf3, sizeof buf3, zh ? "游戏 %d%%" : "game %d%%", perf.cpu_game_pct);
+        std::snprintf(buf3, sizeof buf3, tr("游戏 %d%%", "game %d%%"), perf.cpu_game_pct);
         draw_r(y, cWhite, buf3);
     }
     y += line_h;
@@ -1789,7 +1794,7 @@ void Overlay::Impl::draw_perf_hud(const FrameInfo& f, double now_s) {
     else std::snprintf(buf1, sizeof buf1, "-- GB");
     draw_c(col1, y, cWhite, buf1);
     if (perf.ram_game_gb > 0.0) {
-        std::snprintf(buf3, sizeof buf3, zh ? "游戏 %.1f GB" : "game %.1f GB", perf.ram_game_gb);
+        std::snprintf(buf3, sizeof buf3, tr("游戏 %.1f GB", "game %.1f GB"), perf.ram_game_gb);
         draw_r(y, cWhite, buf3);
     }
     y += line_h;
@@ -1838,19 +1843,19 @@ void Overlay::Impl::draw_perf_hud(const FrameInfo& f, double now_s) {
 
     // Renderer / Pipeline timings section
     std::snprintf(buf1, sizeof buf1, "%.2f ms", perf.gpu_prep_ms);
-    draw_kv(y, cAmber, zh ? "GPU 指令准备" : "GPU frame prep", buf1); y += line_h;
+    draw_kv(y, cAmber, tr("GPU 指令准备", "GPU frame prep"), buf1); y += line_h;
     std::snprintf(buf1, sizeof buf1, "%.2f ms", perf.gpu_busy_ms);
-    draw_kv(y, cAmber, zh ? "GPU 渲染耗时" : "GPU busy per frame", buf1); y += line_h;
+    draw_kv(y, cAmber, tr("GPU 渲染耗时", "GPU busy per frame"), buf1); y += line_h;
     std::snprintf(buf1, sizeof buf1, "%.2f ms", perf.pipe_wait_ms);
-    draw_kv(y, cAmber, zh ? "管线编译等待" : "Pipeline waits", buf1); y += line_h;
+    draw_kv(y, cAmber, tr("管线编译等待", "Pipeline waits"), buf1); y += line_h;
     const int pending_sh = shader_backlog();
     if (pending_sh > 0) std::snprintf(buf1, sizeof buf1, "%.2f ms (%d)", perf.shader_wait_ms, pending_sh);
     else std::snprintf(buf1, sizeof buf1, "%.2f ms", perf.shader_wait_ms);
-    draw_kv(y, cAmber, zh ? "着色器等待" : "Shader waits", buf1); y += line_h;
-    std::snprintf(buf1, sizeof buf1, zh ? "%.1f 次/帧" : "%.1f per frame", perf.tex_uploads_pf);
-    draw_kv(y, cAmber, zh ? "纹理上传次数" : "Texture uploads", buf1); y += line_h;
+    draw_kv(y, cAmber, tr("着色器等待", "Shader waits"), buf1); y += line_h;
+    std::snprintf(buf1, sizeof buf1, tr("%.1f 次/帧", "%.1f per frame"), perf.tex_uploads_pf);
+    draw_kv(y, cAmber, tr("纹理上传次数", "Texture uploads"), buf1); y += line_h;
     std::snprintf(buf1, sizeof buf1, "%.2f ms", perf.tex_upload_ms);
-    draw_kv(y, cAmber, zh ? "纹理上传耗时" : "Texture upload time", buf1); y += line_h + sec_gap;
+    draw_kv(y, cAmber, tr("纹理上传耗时", "Texture upload time"), buf1); y += line_h + sec_gap;
 
     // Display & Resolution section
     const nvn::GameViewportInfo gvi = nvn::scaled_game_viewport_info();
@@ -1861,18 +1866,18 @@ void Overlay::Impl::draw_perf_hud(const FrameInfo& f, double now_s) {
     const int pct = game_w > 0 ? static_cast<int>(std::lround(100.0 * static_cast<double>(scn_w) / static_cast<double>(game_w))) : 100;
 
     std::snprintf(buf1, sizeof buf1, "%ux%u", f.extent.width, f.extent.height);
-    draw_kv(y, cCyan, zh ? "窗口输出" : "Window", buf1); y += line_h;
+    draw_kv(y, cCyan, tr("窗口输出", "Window"), buf1); y += line_h;
     std::snprintf(buf1, sizeof buf1, "%ux%u", game_w, game_h);
-    draw_kv(y, cCyan, zh ? "游戏画布" : "Game image", buf1); y += line_h;
+    draw_kv(y, cCyan, tr("游戏画布", "Game image"), buf1); y += line_h;
     std::snprintf(buf1, sizeof buf1, "%ux%u, %d%%", scn_w, scn_h, pct);
-    draw_kv(y, cCyan, zh ? "3D 场景" : "3D scene", buf1); y += line_h;
+    draw_kv(y, cCyan, tr("3D 场景", "3D scene"), buf1); y += line_h;
 
     const nvn::DlssLiveInfo dli = nvn::dlss_live_info();
     const bool is_1to1 = (scn_w == game_w && scn_h == game_h);
     const bool is_bi = (dli.upscaler == "bilinear");
     std::string scale_str;
     if (gvi.dlss_bypassed || (is_1to1 && is_bi)) {
-        scale_str = zh ? "原生直出 (1:1)" : "Native (1:1)";
+        scale_str = tr("原生直出 (1:1)", "Native (1:1)");
     } else if (!dli.active_name.empty()) {
         scale_str = dli.active_name;
         if (is_1to1) scale_str += " (Native AA)";
@@ -1881,26 +1886,26 @@ void Overlay::Impl::draw_perf_hud(const FrameInfo& f, double now_s) {
     } else {
         scale_str = "bilinear";
     }
-    draw_kv(y, cCyan, zh ? "超分 / 缩放" : "Scaling", scale_str.c_str()); y += line_h;
+    draw_kv(y, cCyan, tr("超分 / 缩放", "Scaling"), scale_str.c_str()); y += line_h;
 
     if (fg.requested) {
         const char* fg_kind = fg.mode == 3 ? "FSR 3 FG" : "DLSS FG";
-        if (fg_live) std::snprintf(buf1, sizeof buf1, zh ? "%s (%.0f 帧)" : "%s (%.0f FPS)", fg_kind, fg.shown_fps);
-        else if (fg.active) std::snprintf(buf1, sizeof buf1, zh ? "%s (已开启)" : "%s (On)", fg_kind);
-        else if (fg.available) std::snprintf(buf1, sizeof buf1, zh ? "%s (待机)" : "%s (Standby)", fg_kind);
-        else std::snprintf(buf1, sizeof buf1, zh ? "%s (不可用)" : "%s (Unavailable)", fg_kind);
-        draw_kv(y, cCyan, zh ? "帧生成" : "Frame gen", buf1); y += line_h;
+        if (fg_live) std::snprintf(buf1, sizeof buf1, tr("%s (%.0f 帧)", "%s (%.0f FPS)"), fg_kind, fg.shown_fps);
+        else if (fg.active) std::snprintf(buf1, sizeof buf1, tr("%s (已开启)", "%s (On)"), fg_kind);
+        else if (fg.available) std::snprintf(buf1, sizeof buf1, tr("%s (待机)", "%s (Standby)"), fg_kind);
+        else std::snprintf(buf1, sizeof buf1, tr("%s (不可用)", "%s (Unavailable)"), fg_kind);
+        draw_kv(y, cCyan, tr("帧生成", "Frame gen"), buf1); y += line_h;
     }
 
     const double cap = ctx.limiter ? ctx.limiter->target_fps() : 0.0;
     if (cap > 0.5) std::snprintf(buf1, sizeof buf1, "%.0f FPS", std::round(cap));
-    else std::snprintf(buf1, sizeof buf1, zh ? "无上限" : "Unlimited");
-    draw_kv(y, cCyan, zh ? "帧率上限" : "Frame limit", buf1); y += line_h;
+    else std::snprintf(buf1, sizeof buf1, tr("无上限", "Unlimited"));
+    draw_kv(y, cCyan, tr("帧率上限", "Frame limit"), buf1); y += line_h;
 
     const PresentMode pm = ctx.renderer ? ctx.renderer->present_mode() : PresentMode::Fifo;
     const char* pm_str = (pm == PresentMode::Fifo || pm == PresentMode::FifoRelaxed) ? "VSync"
                        : (pm == PresentMode::Mailbox) ? "Mailbox" : "Immediate";
-    draw_kv(y, cCyan, zh ? "呈现模式" : "Presentation", pm_str); y += line_h + sec_gap;
+    draw_kv(y, cCyan, tr("呈现模式", "Presentation"), pm_str); y += line_h + sec_gap;
 
     // Hardware footer
     dl->AddLine(ImVec2(xL, y - sec_gap * 0.5f), ImVec2(xR, y - sec_gap * 0.5f), cSep, 1.0f);

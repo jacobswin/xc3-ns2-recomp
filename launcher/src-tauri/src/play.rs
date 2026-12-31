@@ -302,7 +302,7 @@ fn package_command(app: &Path, dir: &Path, exe: &Path) -> Command {
     c
 }
 
-pub fn start(app: &AppHandle, p: &crate::setup::Paths, launcher_dir: &Path, minimize: bool, runner_setting: &str, close_on_exit: bool) -> Result<(), String> {
+pub fn start(app: &AppHandle, p: &crate::setup::Paths, launcher_dir: &Path, minimize: bool, runner_setting: &str, close_on_exit: bool, menu_language: String) -> Result<(), String> {
     if app.state::<PlayState>().0.lock().unwrap().state == "running" {
         return Err("The game is already running.".into());
     }
@@ -350,6 +350,8 @@ pub fn start(app: &AppHandle, p: &crate::setup::Paths, launcher_dir: &Path, mini
             cmd.env("GAMEID", "0");
         }
         // xc3_boot.exe reads nxrt.ini through NXRT_INI: every path comes from there
+        // Child only. The game's own system language remains independent.
+        cmd.env("XC3_LAUNCHER_LANG", menu_language);
         cmd.current_dir(&dir);
         // the upscaler DLLs ship next to the launcher (upscalers/fsr, upscalers/streamline), which need not be the run folder
         // (on Linux as xc3_boot.exe sees it under Wine: Z:/...)

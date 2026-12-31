@@ -21,6 +21,9 @@ This directory is a **modified fork** of `Goldoire/fefw-recomp` (the original Gi
 
 | `file` | date | change |
 |---|---|---|
+| `runtime/src/gfx/play/menu_language.h`, `menu_text.h`, `play_ui.cpp`, `play_types.h`, `play_config.cpp`, `play.cpp` | 2026-12-31 | Follow launcher language by default. Add eight-language F1 controls, help and binding labels with persisted overrides. |
+| `runtime/include/nxrt/overlay.h`, `runtime/src/gfx/overlay.cpp` | 2026-12-31 | Share the resolved F1 language with the performance HUD and merge additional system fonts. |
+| `runtime/tests/gfx/test_play_ui.cpp`, `test_play_config.cpp` | 2026-12-31 | Exercise language preferences, formatting and six headless settings tabs. |
 | `runtime/tests/gfx/test_play_config.cpp` | 2026-12-31 | Isolate title-defined settings fixtures. Exercise generic action names, current file format, F2 migration and preservation of the player’s explicit F2 setting. |
 | `runtime/tests/gfx/test_nvn_device.cpp` | 2026-12-31 | Verify the registered NVN profile, the 231.30 and 231.40 shader limits, the extended table, and the 55.15 profile. |
 | `runtime/src/services/misc.cpp` + `runtime/tests/test_svc_aoc_xc3.cpp` | 2026-12-31 | Keep the filename alive while scanning add-on directories. Exercise both manifest and directory lookup with empty XC3 fixtures. |

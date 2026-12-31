@@ -79,3 +79,13 @@ test('system preference is separate from resolved language and external packs ca
     delete globalThis.document;
   }
 });
+
+test('F1 follows the launcher by default and preserves explicit language choices', () => {
+  const field = extraSections.flatMap(s => s.fields).find(f => f.key === 'menu_lang');
+  assert.equal(field.def, 'auto');
+  assert.deepEqual(field.options.map(([code]) => code), ['auto', ...builtins.map(l => l.code)]);
+  for (const [code] of field.options) assert.equal(field.normalize(code), code);
+  for (const [raw, expected] of Object.entries({
+    zh:'zh-CN', English:'en', 'zh_Hant_HK':'zh-TW', 'pt-BR':'pt', 'de-AT':'de', unknown:'auto'
+  })) assert.equal(field.normalize(raw), expected);
+});

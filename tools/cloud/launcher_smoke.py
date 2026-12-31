@@ -28,7 +28,10 @@ window.__TAURI_INTERNALS__ = {
         else localStorage.removeItem('wallpaper');
         return;
       case 'game_status': return {state:'ready'};
-      case 'get_overview': return {repo_ok:false};
+      case 'get_overview': return {repo_ok:!!window.canPlay,exe:'mock'};
+      case 'setup_status': return {complete:true,progress:{state:'ready'},steps:[]};
+      case 'validate_dump': return {chosen:{kind:'base',path:'mock'}};
+      case 'play': window.launched=args.menuLanguage; return;
       case 'read_settings': return {game_dir:'Test', game:{}, controls:{}, controls_exists:true};
       case 'upscaler_files': {
         const missing = {found:false, detail:'mock'};
@@ -225,6 +228,22 @@ def language_selection(page):
     page.evaluate("localStorage.displayLanguage='zh-Hant-HK'")
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang","zh-TW")
+    page.click('[data-page=settings]')
+    page.click('[data-tab="4"]')
+    menu = page.locator('[data-f=fps_menu_lang]')
+    expect(menu).to_have_value('auto')
+    expect(menu.locator("option")).to_have_count(9)
+    expect(menu.locator("option:checked")).to_have_text("跟隨啟動器")
+    menu.select_option('sv')
+    page.click('#save')
+    page.wait_for_function('localStorage.edits !== undefined')
+    assert page.evaluate('JSON.parse(localStorage.edits)') == [
+        {"file":"controls", "section":"fps", "key":"menu_lang", "value":"sv"}]
+    page.evaluate("window.canPlay=true")
+    page.click('[data-page=play]')
+    page.click('#play')
+    # Pass the resolved launcher locale even with a separate F1 override on disk.
+    assert page.evaluate("window.launched") == "zh-TW"
     page.evaluate("localStorage.clear()")
     page.reload()
 

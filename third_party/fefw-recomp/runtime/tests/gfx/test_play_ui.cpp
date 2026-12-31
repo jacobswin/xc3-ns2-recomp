@@ -15,6 +15,7 @@
 #include "imgui_internal.h"
 #include "nxrt/input_source.h"
 #include "play/play_ui.h"
+#include "play/menu_language.h"
 
 NXTEST_GROUP(play_ui)
 
@@ -135,6 +136,16 @@ NXTEST(default_settings_draw_20_frames) {
     run_frames(host, 20);
     CHECK_EQ(host.applies, 0);   // drawing never applies by itself
     CHECK_EQ(host.begins, 0);
+}
+
+NXTEST(every_tab_draws_in_each_menu_language) {
+    for (const auto& choice : nxrt::menu::choices) {
+        Headless ui;
+        FakeHost host;
+        host.settings_.fps.menu_lang = choice.code;
+        CHECK(draw_all_tabs(host));
+        CHECK_EQ(host.applies, 0);
+    }
 }
 
 NXTEST(every_tab_draws_with_default_settings) {

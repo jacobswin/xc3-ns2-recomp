@@ -394,6 +394,7 @@ export const zh = {
     "Detail level": "详细程度",
     "Placement": "位置",
     "Include in captures": "截图中显示",
+    "settings.followLauncher": "跟随启动器",
     "F1 language": "F1 菜单语言",
     "Controls": "控制",
     "Button icons": "按键图标",

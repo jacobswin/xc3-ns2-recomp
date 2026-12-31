@@ -457,6 +457,7 @@ export const en = {
     "Detail level": "Detail level",
     "Placement": "Placement",
     "Include in captures": "Include in captures",
+    "settings.followLauncher": "Follow launcher",
     "F1 language": "F1 language",
     "Controls": "Controls",
     "Button icons": "Button icons",

@@ -2,7 +2,7 @@ import {bindWallpaper, wallpaperField} from '../wallpaper.js';
 import { monitor } from './device.js';
 import { extraSections } from './fields.js';
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
-import { t, getPreference, listLangs, setLang } from '../i18n.js';
+import { getLang, t, getPreference, listLangs, setLang } from '../i18n.js';
 import { fileDetail } from '../rusttext.js';
 
 /*
@@ -548,7 +548,7 @@ export async function render(el, ctx) {
       if (edits.length) await api('write_settings', { edits });
       if (JSON.stringify(cfgNew) !== JSON.stringify(cfg)) await api('save_config', { config: cfgNew });
       toast(t('common.settingsSaved'), 'ok');
-      if (launch) await api('play');
+      if (launch) await api('play', { menuLanguage: getLang() });
       ctx.go(launch ? 'play' : 'settings');
     } catch (e) {
       toast(errText(e), 'error');

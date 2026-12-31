@@ -12,6 +12,7 @@
 #include "nxrt/extras.h"
 #include "nxrt/lowlat.h"
 #include "nxrt/play.h"
+#include "menu_language.h"
 
 #include <windows.h>
 
@@ -698,7 +699,7 @@ void apply_fps_counter(const FpsSettings& f) {
     c.corner = static_cast<int>(f.corner);
     c.detail = f.detail;
     c.in_screenshots = f.in_screenshots;
-    c.lang_zh = (f.menu_lang != "en");
+    c.language = menu::effective(f.menu_lang);
     st.overlay->set_counter(c);
 }
 

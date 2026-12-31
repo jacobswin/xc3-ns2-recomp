@@ -17,6 +17,7 @@
 #include "nxrt/input_source.h"
 #include "nxrt/render_quality.h"
 #include "play/play_types.h"
+#include "play/menu_text.h"
 #include "play/prompt_resolve.h"
 #include "test_framework.h"
 NXTEST_GROUP(play_config)
@@ -1521,6 +1522,65 @@ NXTEST(default_settings_text_fps_and_padmap_match_defaults) {
     CHECK(!s.fps.in_screenshots);
     for (int i = 0; i < kPadSrcCount; ++i) {
         CHECK(s.pad.remap[i] == kPadDefault);
+    }
+}
+
+NXTEST(menu_language_round_trip_and_launcher_precedence) {
+    namespace menu = nxrt::menu;
+    using L = menu::Language;
+    CHECK(default_settings().fps.menu_lang == "auto");
+    CHECK(menu::resolve("auto", "zh-Hant-HK") == L::Traditional);
+    CHECK(menu::resolve("auto", "zh-Hans-HK") == L::Simplified);
+    CHECK(menu::resolve("auto", "pt_BR") == L::Portuguese);
+    CHECK(menu::resolve("auto", "") == L::English);
+    CHECK(menu::resolve("unknown", "xx") == L::English);
+    CHECK(menu::resolve("zh", "de") == L::Simplified);
+    CHECK(menu::resolve("English", "fr") == L::English);
+    for (const auto& choice : menu::choices) {
+        Settings settings;
+        std::string err;
+        std::vector<std::string> warnings;
+        REQUIRE_MSG(parse_settings(std::string("[fps]\nmenu_lang = ") + choice.code + "\n", &settings, &err, &warnings), err);
+        CHECK(warnings.empty());
+        CHECK(settings.fps.menu_lang == choice.code);
+        CHECK(format_settings(settings).find(std::string("\nmenu_lang = ") + choice.code + "\n") != std::string::npos);
+        const auto language = menu::resolve(settings.fps.menu_lang, "sv-SE");
+        CHECK(language == (settings.fps.menu_lang == "auto" ? L::Swedish : menu::parse(choice.code)));
+    }
+}
+
+NXTEST(menu_translation_keys_and_format_arguments) {
+    namespace menu = nxrt::menu;
+    using L = menu::Language;
+    CHECK(std::string_view(menu::text(L::Simplified, "显示", "Display")) == "显示");
+    CHECK(std::string_view(menu::text(L::German, "显示", "Display")) == "Anzeige");
+    CHECK(std::string_view(menu::text(L::Japanese, "设备", "Custom display")) == "Custom display");
+    CHECK(std::string_view(menu::action(L::English, "确认 / 攻击 (A)")) == "Confirm / Attack (A)");
+    CHECK(std::string_view(menu::action(L::French, "地图 (-)")) == "Carte (-)");
+    CHECK(std::string_view(menu::action(L::German, "Custom action")) == "Custom action");
+    auto formats = [](std::string_view value) {
+        std::string out;
+        for (size_t i = 0; i < value.size(); ++i) {
+            if (value[i] != '%') continue;
+            size_t j = i + 1;
+            while (j < value.size() && (value[j] == '.' || (value[j] >= '0' && value[j] <= '9'))) ++j;
+            if (j < value.size() && std::string_view("%sdf").find(value[j]) != std::string_view::npos) {
+                out += value.substr(i, j - i + 1);
+                i = j;
+            }
+        }
+        return out;
+    };
+    std::string_view previous;
+    for (const auto& row : menu::translations) {
+        CHECK(previous < row.key);
+        previous = row.key;
+        int index = menu::first_column;
+        for (const char* value : row.values) {
+            REQUIRE(value && *value);
+            CHECK(formats(row.key) == formats(value));
+            CHECK(menu::text(static_cast<L>(index++), "", row.key.data()) == value);
+        }
     }
 }
 

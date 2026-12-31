@@ -394,6 +394,7 @@ export const ja = {
     "Detail level": "詳細度",
     "Placement": "表示位置",
     "Include in captures": "キャプチャに含める",
+    "settings.followLauncher": "ランチャーに合わせる",
     "F1 language": "F1 メニューの言語",
     "Controls": "操作",
     "Button icons": "ボタンアイコン",

@@ -394,6 +394,7 @@ export const fr = {
     "Detail level": "Niveau de détail",
     "Placement": "Position",
     "Include in captures": "Inclure dans les captures",
+    "settings.followLauncher": "Comme le lanceur",
     "F1 language": "Langue du menu F1",
     "Controls": "Commandes",
     "Button icons": "Icônes des boutons",

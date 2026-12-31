@@ -1,5 +1,5 @@
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
-import { t } from '../i18n.js';
+import { getLang, t } from '../i18n.js';
 import { statusText, stepTitle } from '../rusttext.js';
 
 const hex = (c) => '0x' + (c >>> 0).toString(16).toUpperCase().padStart(8, '0');
@@ -99,7 +99,7 @@ export async function render(el, ctx) {
         </div>
       </div>`;
     refreshIcons();
-    el.querySelector('#play')?.addEventListener('click', () => api('play').catch((e) => toast(errText(e), 'error')));
+    el.querySelector('#play')?.addEventListener('click', () => api('play', { menuLanguage: getLang() }).catch((e) => toast(errText(e), 'error')));
     el.querySelector('#finish-upgrade')?.addEventListener('click', () => ctx.go('setup'));
     el.querySelector('#to-setup')?.addEventListener('click', () => ctx.go('setup'));
     el.querySelector('#open-dir')?.addEventListener('click', () => api('open_game_dir').catch((e) => toast(errText(e), 'error')));

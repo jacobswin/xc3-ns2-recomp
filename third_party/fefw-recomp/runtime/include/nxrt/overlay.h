@@ -15,6 +15,8 @@
 #include "nxrt/gfx.h"
 #include "nxrt/input.h"
 
+namespace nxrt::menu { enum class Language : unsigned char; }
+
 namespace nxrt::gfx {
 
 // Background shader work (S24). The threads that compile pipeline parts publish how many jobs are waiting or running; while there are some
@@ -170,7 +172,7 @@ public:
         int corner = 0;                  // 0 top left, 1 top right, 2 bottom left, 3 bottom right
         int detail = 1;                  // 0 FPS; 1 FPS+ms; 2 compact full (1% low/max); 3 detailed telemetry HUD + graph
         bool in_screenshots = false;     // leave it in screenshots too (by default it is not drawn into them)
-        bool lang_zh = true;             // UI language hint for the detailed HUD
+        menu::Language language{};             // UI language hint for the detailed HUD
     };
     void set_counter(const CounterConfig& c);
 

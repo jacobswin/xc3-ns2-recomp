@@ -394,6 +394,7 @@ export const de = {
     "Detail level": "Detailgrad",
     "Placement": "Position",
     "Include in captures": "In Aufnahmen zeigen",
+    "settings.followLauncher": "Wie im Launcher",
     "F1 language": "Sprache im F1-Menü",
     "Controls": "Steuerung",
     "Button icons": "Tastensymbole",

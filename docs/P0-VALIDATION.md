@@ -122,6 +122,7 @@ Get-ChildItem "$run\work\logs\play-*.log" | Select-String 'alias window|MapPhysi
 - **构建和启动**　核对 native.log、package.log、setup.log、setup/setup.log、setup/status.json、build/install-manifest.json、setup/prefill.log（执行 prefill 时）、shader_cache/spirv/results.tsv 和每次 play 的 .log、.err.txt。确认加载同一构建的 DLL，记录缺失 shader、跳过和首次预热。非零 shader 数量只是初筛。
 - **PR81**　确认日志出现 alias window 和 placeholders。至少两次冷启动，进标题、过场及可操作场景。退出后等 25 秒再启动。检查异常 487、提交失败、地址冲突、访问异常、长时间卡死、设备丢失。记录 CTest 组内的跳过项。
 - **PR83**　窗口模式下用 F1 改尺寸和 HDR，正常退出两次再进，检查 controls.ini、nxrt.ini、启动日志的尺寸来源和每次独立日志。重复 setup 后再次核对。自定义尺寸、日志及保存目录应保留，存档只在隔离目录做新建与读取。
+- **F1 语言**　新建隔离配置，启动器跟随系统时逐一验证简中、繁中、英、日、法、葡、瑞典语和德语。检查 F1 六页、帮助、按键名称与详细性能面板。用顶部菜单指定另一种语言，确认未保存的画质编辑仍在，重启后 F1 保留单独选择。切回“跟随启动器”，确认 controls.ini 的 [fps] menu_lang 保持 auto，切换启动器语言再开游戏后 F1 随之改变。另测 --play、缺少系统字体、手柄选择及现有 zh 和 en 配置。
 - **PR84**　同屏测试 Windows HDR 关闭和开启下的 Auto、Off，支持时测试 On 回 Auto。记录显示器、接口、驱动、两端 LUID（不一致时）、实际 swapchain 格式与色彩空间。有第二适配器时测试跨 GPU 的 Auto 回退 SDR，强制模式仍受表面能力限制。无相应硬件标为未测。
 - **启动器手柄导航**　在 WebView2 中分别连接 DualSense、DualShock 4、Xbox 与 Switch 标准映射手柄。按 Options、Menu 或 + 开关导航，验证十字键和左摇杆移动、肩键切页、左右调整、×/A 确认与 ○/B 返回。下载弹窗内按返回应取消，另一只手柄不得抢占。拔出、切出窗口和游戏运行时应停用导航。记录 Steam Input 暴露的设备类型，另测 F1 和游戏内图标。
 - **稳定性**　相同场景记录首次及再次启动耗时、帧时间、卡顿、音画同步和错误。保存本地记录，外部只分享经脱敏的结果摘要。任一核心项缺证据均保持待验收。

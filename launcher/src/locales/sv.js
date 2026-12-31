@@ -394,6 +394,7 @@ export const sv = {
     "Detail level": "Detaljnivå",
     "Placement": "Placering",
     "Include in captures": "Visa i skärmbilder",
+    "settings.followLauncher": "Följ startprogrammet",
     "F1 language": "Språk i F1-menyn",
     "Controls": "Kontroller",
     "Button icons": "Knappikoner",

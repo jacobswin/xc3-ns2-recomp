@@ -1,4 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { builtins } from '../i18n.js';
+
+function menuPreference(value) {
+  const code = String(value).trim().toLowerCase().replaceAll('_','-');
+  if (code === 'english') return 'en';
+  if (/^zh(-|$)/.test(code)) return !code.includes('-hans') && /-(hant|tw|hk|mo)/.test(code) ? 'zh-TW' : 'zh-CN';
+  return builtins.find(l => l.code === code.split('-')[0])?.code || 'auto';
+}
+
 // Mirror the NS2 runtime's play_config.cpp. Never write Switch 1 addresses or xc3.ini.
 const field = (sec,key,label,def,type) => ({id:sec+'_'+key,sec,key,label,def,type});
 const select = (s,k,l,values) => ({
@@ -37,7 +46,8 @@ export const extraSections = [
     select('fps','detail','Detail level','1 0 2 3'),
     select('fps','corner','Placement','top_left top_right bottom_left bottom_right'),
     toggle('fps','in_screenshots','Include in captures'),
-    select('fps','menu_lang','F1 language','zh en'),
+    {...field('fps','menu_lang','F1 language','auto','select'), normalize:menuPreference,
+     options:[['auto','settings.followLauncher'], ...builtins.map(({code,name}) => [code,name])]},
   ]},
   {title:'Controls',icon:'gamepad-2',file:'controls',fields:[
     select('prompts','style','Button icons','auto switch xbox playstation keyboard'),

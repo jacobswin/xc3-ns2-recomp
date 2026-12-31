@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Play mode settings menu: two-pane card-row UI (left option cards, right live description & status),
-// bilingual Simplified Chinese / English, with XC3 Aegis Deep Ocean + Emerald / Gold styling.
+// eight languages, with XC3 Aegis Deep Ocean + Emerald / Gold styling.
 //
 // Two-pane card-row interaction & layout adapted from totk-pc-recomp (runtime/ui/option_rows.cpp & menu.cpp,
 // MIT License, https://github.com/valentderah/totk-pc-recomp) and SavageWindRecomp (MIT License).
 #include "play_ui.h"
+#include "menu_text.h"
 
 #include <algorithm>
 #include <cctype>
@@ -60,8 +61,11 @@ const ImU32 kColDim = IM_COL32(150, 170, 190, 255);
 const ImU32 kColGrey = IM_COL32(105, 120, 136, 255);
 
 // ---- Language state -----------------------------------------------------------------------------------------------------------------
-bool g_zh = true;
-const char* tr(const char* zh, const char* en) { return g_zh ? zh : en; }
+menu::Language g_language = menu::Language::English;
+const char* tr(const char* zh, const char* en) { return menu::text(g_language, zh, en); }
+const char* language_name(int index) {
+    return index ? menu::choices[index].name : tr("跟随启动器", "Follow launcher");
+}
 
 // ---- Controller shortcuts registered by the game layer (set_pad_chord_settings) -------------------------------------------------
 const PadChordSetting* g_chords = nullptr;
@@ -294,7 +298,7 @@ const char* act_label(Act a) {
     // The game may give a readable name for a slot; act_info(a).name is the settings-file key ("btn_a") and stays that way.
     if (const GameVocabulary* v = game_vocabulary()) {
         for (unsigned i = 0; i < v->label_count; ++i)
-            if (v->labels[i].act == a && v->labels[i].label) return v->labels[i].label;
+            if (v->labels[i].act == a && v->labels[i].label) return menu::action(g_language, v->labels[i].label);
     }
     return act_info(a).name;
 }
@@ -398,6 +402,13 @@ void set_fps_live(UiHost& host, const FpsSettings& f) {
     Settings cur = host.settings();
     cur.fps = f;
     host.apply(cur);
+}
+
+void set_language(UiHost& host, int index) {
+    FpsSettings fps = host.settings().fps;
+    fps.menu_lang = menu::choices[index].code;
+    set_fps_live(host, fps);
+    g_language = menu::effective(fps.menu_lang);
 }
 
 void poll_capture(UiHost& host, Page& p) {
@@ -570,6 +581,11 @@ void record_desc(const char* title, const char* body, bool restart, bool live, b
 }
 
 void pane_begin(const char* id, float bottom_reserve) {
+    static auto previous_language = g_language;
+    if (g_language != previous_language) {
+        g_pane.shown.valid = false;
+        previous_language = g_language;
+    }
     g_pane.bottom_reserve = bottom_reserve;
     g_pane.hover.valid = false;
     g_pane.focus.valid = false;
@@ -814,6 +830,21 @@ int draw_card_raw(const char* id, const char* label, const char* value, const ch
     const float ny = p.y + fs * 1.42f;
     float right = p.x + w - pad;
 
+    // Measure UTF-8 with the active font. Leave room for both columns and the step arrows.
+    const float available = std::max(0.0f, w - 2.0f * pad - (arrows ? 2.0f * fs : 0.0f));
+    auto fit = [&](const char* str, float width, std::string& buffer) {
+        if (!str || ImGui::CalcTextSize(str).x <= width) return str;
+        const char* end = nullptr;
+        font->CalcTextSizeA(fs, std::max(1.0f, width - ImGui::CalcTextSize("...").x), 0.0f, str, nullptr, &end);
+        buffer.assign(str, end);
+        buffer += "...";
+        return buffer.c_str();
+    };
+    std::string short_value, short_label;
+    value = fit(value, available * 0.55f, short_value);
+    const float used = value && *value ? ImGui::CalcTextSize(value).x + fs * 0.6f : 0.0f;
+    label = fit(label, available - used, short_label);
+
     if (arrows && value && value[0]) {
         const float aw = fs * 0.36f;
         const float agap = fs * 0.45f;
@@ -867,7 +898,7 @@ bool card_choice(const char* id, const char* lzh, const char* len, const char* d
                  bool restart = false, bool live = false) {
     if (count <= 0) return false;
     *idx = std::clamp(*idx, 0, count - 1);
-    const char* cur = g_zh ? zh_names[*idx] : en_names[*idx];
+    const char* cur = tr(zh_names[*idx], en_names[*idx]);
     const int s = draw_card_raw(id, tr(lzh, len), cur, tr(dzh, den), true, restart, live, false, false);
     if (s == -1) {
         *idx = (*idx + count - 1) % count;
@@ -885,8 +916,7 @@ bool card_choice_vec(const char* id, const char* lzh, const char* len, const cha
     const int count = static_cast<int>(items.size());
     if (count <= 0) return false;
     *idx = std::clamp(*idx, 0, count - 1);
-    std::string disp = items[static_cast<std::size_t>(*idx)];
-    if (disp.size() > 26) disp = disp.substr(0, 23) + "...";
+    const auto& disp = items[static_cast<std::size_t>(*idx)];
     const int s = draw_card_raw(id, tr(lzh, len), disp.c_str(), tr(dzh, den), count > 1, restart, false, false, false);
     if (count > 1 && s == -1) {
         *idx = (*idx + count - 1) % count;
@@ -987,7 +1017,7 @@ void tab_display(const LiveStatus& live, Page& p, float bottom_h) {
         std::vector<std::string> keys(kOutKeys, kOutKeys + (sizeof kOutKeys / sizeof kOutKeys[0]));
         std::vector<std::string> labels;
         labels.reserve(keys.size() + 1);
-        for (size_t i = 0; i < keys.size(); ++i) labels.emplace_back(g_zh ? kOutZh[i] : kOutEn[i]);
+        for (size_t i = 0; i < keys.size(); ++i) labels.emplace_back(tr(kOutZh[i], kOutEn[i]));
         int oi = -1;
         for (size_t i = 0; i < keys.size(); ++i) {
             if (p.edit.game3d.out_res == keys[i]) { oi = static_cast<int>(i); break; }
@@ -1746,7 +1776,7 @@ void tab_controls(UiHost& host, const LiveStatus& live, Page& p, float bottom_h)
             }
             ++shown;
             ImGui::TextUnformatted(act_label(a));
-            ImGui::SameLine(230.0f);
+            ImGui::SameLine(std::max(px(230.0f), ImGui::GetItemRectSize().x + px(18.0f)));
             if (rows.empty()) {
                 ImGui::TextColored(kDimText, "%s", tr("（未绑定）", "(unbound)"));
                 ImGui::SameLine();
@@ -1911,16 +1941,14 @@ void tab_overlay(UiHost& host, const LiveStatus& live, Page& p, float bottom_h) 
 
     card_group("菜单外观与语言", "Menu & Language");
     {
-        static const char* const kLangs[] = {"简体中文", "English"};
-        int lang = g_zh ? 0 : 1;
+        const char* names[menu::count];
+        for (int i = 0; i < menu::count; ++i) names[i] = language_name(i);
+        int lang = static_cast<int>(menu::parse(fps.menu_lang));
         if (card_choice("menu_lang", "菜单界面语言", "Menu language",
-                        "在简体中文与英文之间实时切换当前 F1 设置菜单的显示语言，并自动保存到 controls.ini。",
-                        "Switches the F1 settings menu between Simplified Chinese and English (saved automatically).",
-                        &lang, kLangs, kLangs, 2, false, true)) {
-            g_zh = (lang == 0);
-            FpsSettings f = fps;
-            f.menu_lang = g_zh ? "zh" : "en";
-            set_fps_live(host, f);
+                        "跟随启动器或为 F1 单独选择语言。立即保存。",
+                        "Use the launcher language or choose a fixed F1 language. Saved immediately.",
+                        &lang, names, names, menu::count, false, true)) {
+            set_language(host, lang);
         }
     }
 
@@ -2078,12 +2106,13 @@ void draw_settings_page(UiHost& host) {
     Page& p = page;
     static int last_frame = -2;
     const int frame = ImGui::GetFrameCount();
-    if (frame != last_frame + 1) g_pane.focus_first = true;
+    if (frame != last_frame + 1) {
+        g_pane.focus_first = true;
+        g_language = menu::effective(host.settings().fps.menu_lang);
+    }
     last_frame = frame;
     if (!p.loaded) {
         p.edit = host.settings();
-        p.edit.fps = host.settings().fps;
-        g_zh = (p.edit.fps.menu_lang != "en");
         refresh_out_text(p);
         p.loaded = true;
     }
@@ -2155,16 +2184,12 @@ void draw_settings_page(UiHost& host) {
 }
 
 void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
-    static bool lang_init = false;
-    if (!lang_init) {
-        lang_init = true;
-        g_zh = (host.settings().fps.menu_lang != "en");
-    }
     static int last_frame = -2;
     const int frame = ImGui::GetFrameCount();
     const bool opened = frame != last_frame + 1;
     last_frame = frame;
     if (opened) {
+        g_language = menu::effective(host.settings().fps.menu_lang);
         g_pane.rows_focused = false;
         g_pane.focus_header = false;
         g_pane.focus_footer = false;
@@ -2204,13 +2229,11 @@ void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
         ImGui::AlignTextToFramePadding();
         {
             // the running game's own name, not a fixed title
-            static const std::string head_zh = std::string(nxrt::game::info().title) + "  ·  系统设置";
-            static const std::string head_en = std::string(nxrt::game::info().title) + "  ·  Settings";
-            ImGui::TextUnformatted(tr(head_zh.c_str(), head_en.c_str()));
+            ImGui::Text("%s  ·  %s", nxrt::game::info().title, tr("系统设置", "Settings"));
         }
         ImGui::PopStyleColor();
 
-        const float close_w = px(92.0f);
+        const float close_w = std::max(px(92.0f), ImGui::CalcTextSize(tr("关闭 (F1)", "Close (F1)")).x + 2 * ImGui::GetStyle().FramePadding.x);
         const float lang_w = px(96.0f);
         const float quit_w = px(104.0f);
         const float right_x = ImGui::GetWindowContentRegionMax().x;
@@ -2242,13 +2265,17 @@ void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
             ImGui::EndPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button(g_zh ? "EN / 中文" : "中文 / EN", ImVec2(lang_w, 0.0f))) {
-            g_zh = !g_zh;
-            FpsSettings f = host.settings().fps;
-            f.menu_lang = g_zh ? "zh" : "en";
-            set_fps_live(host, f);
-        }
+        const std::string button = std::string(menu::code(g_language)) + "  ▾###language";
+        if (ImGui::Button(button.c_str(), ImVec2(lang_w, 0.0f))) ImGui::OpenPopup("##menu_language");
         const bool lang_foc = ImGui::IsItemFocused();
+        if (ImGui::BeginPopup("##menu_language")) {
+            const int selected = static_cast<int>(menu::parse(host.settings().fps.menu_lang));
+            for (int i = 0; i < menu::count; ++i) {
+                if (ImGui::Selectable(language_name(i), i == selected)) set_language(host, i);
+                if (i == selected) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndPopup();
+        }
         ImGui::SameLine();
         if (ImGui::Button(tr("关闭 (F1)", "Close (F1)"), ImVec2(close_w, 0.0f))) ov.request_hide();
         const bool close_foc = ImGui::IsItemFocused();

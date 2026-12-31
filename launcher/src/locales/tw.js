@@ -394,6 +394,7 @@ export const tw = {
     "Detail level": "詳細程度",
     "Placement": "位置",
     "Include in captures": "截圖中顯示",
+    "settings.followLauncher": "跟隨啟動器",
     "F1 language": "F1 選單語言",
     "Controls": "控制",
     "Button icons": "按鍵圖示",
