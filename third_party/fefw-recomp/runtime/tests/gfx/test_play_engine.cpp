@@ -206,7 +206,13 @@ NXTEST(wheel_non_select_action_is_pulse) {
     Engine e(settings_from("[bindings.all]\nWheelUp = dpad_up\n"));
     to_gameplay(e);
     e.wheel(1, ms(3000));
-    CHECK(has(e.output(ms(3040)), hid::kBtnUp));
+    // Ordinary notches are capped at 40 ms so two scrolls can register separately.
+    CHECK(has(e.output(ms(3000)), hid::kBtnUp));
+    CHECK(has(e.output(ms(3040) - 1), hid::kBtnUp));
+    CHECK(!has(e.output(ms(3040)), hid::kBtnUp));
+    e.wheel(1, ms(3050));
+    CHECK(has(e.output(ms(3051)), hid::kBtnUp));
+    CHECK(!has(e.output(ms(3090)), hid::kBtnUp));
     CHECK(!has(e.output(ms(3100)), hid::kBtnUp));
 }
 

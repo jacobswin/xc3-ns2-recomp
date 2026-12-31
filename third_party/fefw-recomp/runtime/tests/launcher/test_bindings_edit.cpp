@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "bindings_edit.h"
+#include "nxrt/game.h"
 
 NXTEST_GROUP(launcher_bindings_edit)
 
@@ -26,6 +27,20 @@ using nxrt::play::InKind;
 using nxrt::play::InputId;
 using nxrt::play::Settings;
 using nxrt::play::Trig;
+
+// Exercise reset against an explicit factory layer. The default test module
+// supplies no keyboard preset, and binding edits must not depend on a title.
+struct KeyboardFixture {
+    const nxrt::game::Info* previous = nxrt::game::current();
+    nxrt::game::Info game = nxrt::game::info();
+    nxrt::play::GameDefaults defaults{};
+    KeyboardFixture() {
+        defaults.settings_text = "[bindings.all]\nMouse1 = primary\nSpace = jump\n";
+        game.play_defaults = &defaults;
+        nxrt::game::set_current(&game);
+    }
+    ~KeyboardFixture() { nxrt::game::set_current(previous); }
+};
 
 // A keyboard key by its SDL name ("G", "Space").
 InputId key(const char* name) {
@@ -70,7 +85,7 @@ Binding binding(const char* key_name, Ctx ctx, Act act) {
 }  // namespace
 
 NXTEST(every_row_has_an_action_name) {
-    CHECK_EQ(key_rows().size(), 26u);
+    CHECK_EQ(key_rows().size(), 10u);   // generic movement, menu and d-pad rows
     for (const mprl::KeyRow& r : key_rows()) {
         CHECK(r.label != nullptr && r.label[0] != L'\0');
         CHECK(r.group != nullptr && r.group[0] != L'\0');
@@ -80,7 +95,7 @@ NXTEST(every_row_has_an_action_name) {
 }
 
 NXTEST(factory_fire_is_left_mouse_only) {
-    // The factory layer has one key for fire: Mouse1 (the registered game's factory controls.ini: games/mpr/mpr_defaults.cpp, [bindings.all]).
+    KeyboardFixture fixture;
     const Settings s = nxrt::play::default_settings();
     const std::vector<InputId> in = inputs_for(s, Act::Primary);
     CHECK_EQ(in.size(), 1u);
@@ -88,6 +103,7 @@ NXTEST(factory_fire_is_left_mouse_only) {
 }
 
 NXTEST(bind_slot_replaces_slot_zero_and_keeps_trigger) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     for (Binding& b : s.bindings)
         if (b.ctx == Ctx::All && b.act == Act::Primary) {
@@ -113,6 +129,7 @@ NXTEST(bind_slot_replaces_slot_zero_and_keeps_trigger) {
 }
 
 NXTEST(bind_slot_slot_one_appends) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     bind_slot(s, Act::Primary, 1, key("G"), nullptr);
     const std::vector<InputId> in = inputs_for(s, Act::Primary);
@@ -122,6 +139,7 @@ NXTEST(bind_slot_slot_one_appends) {
 
 NXTEST(bind_slot_slot_one_without_first_key_fills_slot_zero) {
     // BtnA has no factory key: slot 1 becomes the first key.
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     bind_slot(s, Act::BtnA, 1, key("G"), nullptr);
     const std::vector<InputId> in = inputs_for(s, Act::BtnA);
@@ -131,6 +149,7 @@ NXTEST(bind_slot_slot_one_without_first_key_fills_slot_zero) {
 
 NXTEST(bind_slot_same_key_in_other_slot_is_dropped) {
     // Mouse1 is already the first key of Fire. Setting it as the second key leaves one Mouse1 only.
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     Act displaced = Act::Jump;
     bind_slot(s, Act::Primary, 1, mouse(1), &displaced);
@@ -141,6 +160,7 @@ NXTEST(bind_slot_same_key_in_other_slot_is_dropped) {
 }
 
 NXTEST(binding_space_to_fire_displaces_jump) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     Act displaced = Act::None;
     bind_slot(s, Act::Primary, 0, key("Space"), &displaced);
@@ -151,6 +171,7 @@ NXTEST(binding_space_to_fire_displaces_jump) {
 }
 
 NXTEST(clear_slot_removes_one_key) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     bind_slot(s, Act::Primary, 1, key("G"), nullptr);
     clear_slot(s, Act::Primary, 0);
@@ -163,6 +184,7 @@ NXTEST(clear_slot_removes_one_key) {
 }
 
 NXTEST(reset_restores_factory_bindings) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     bind_slot(s, Act::Primary, 0, key("G"), nullptr);
     clear_slot(s, Act::Jump, 0);
@@ -177,6 +199,7 @@ NXTEST(reset_restores_factory_bindings) {
 
 NXTEST(reset_shown_bindings_leaves_other_contexts_alone) {
     // Edit the factory layer (the keys this tab shows) and every other context.
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     bind_slot(s, Act::Primary, 0, key("G"), nullptr);
     clear_slot(s, Act::Jump, 0);
@@ -210,6 +233,7 @@ NXTEST(reset_shown_bindings_leaves_other_contexts_alone) {
 
 NXTEST(reset_shown_bindings_fills_an_empty_factory_layer) {
     // No All binding left at all: the reset adds the factory layer and keeps the other contexts.
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     const std::vector<Binding> others = layer(s, false);
     s.bindings = others;
@@ -221,6 +245,7 @@ NXTEST(reset_shown_bindings_fills_an_empty_factory_layer) {
 }
 
 NXTEST(other_contexts_are_not_touched) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     Binding menu;
     menu.in = key("G");
@@ -247,6 +272,7 @@ NXTEST(other_contexts_are_not_touched) {
 }
 
 NXTEST(inputs_for_without_bindings_is_empty) {
+    KeyboardFixture fixture;
     Settings s = nxrt::play::default_settings();
     for (int i = 0; i < 4 && !inputs_for(s, Act::Primary).empty(); ++i) clear_slot(s, Act::Primary, 0);
     CHECK(inputs_for(s, Act::Primary).empty());
@@ -254,7 +280,7 @@ NXTEST(inputs_for_without_bindings_is_empty) {
 }
 
 NXTEST(act_label_comes_from_the_rows) {
-    CHECK(act_label(Act::Jump) == L"Jump");
-    CHECK(act_label(Act::AltForm) == L"Morph ball");
+    CHECK(act_label(Act::MoveForward) == L"Move forward");
+    CHECK(act_label(Act::DpadLeft) == L"D-pad left");
     CHECK(act_label(Act::BtnA).empty());
 }

@@ -9,10 +9,7 @@ gfx_nvn_scene_clear
 gfx_nvn_scene_state
 gfx_nvn_scene_texture
 play_config
-play_engine
-play_ui
 launcher_bindings_edit
-launcher_tweaks
 # gfx_nvn_tex_edit, gfx_nvn_texdata and gfx_nvn_texgpu need the ASTC to BC7 transcoder, which the CI build leaves out
 # (-DNXRT_ASTC2BC7=OFF: its third-party sources are not in the repository). They pass in a full build.
 gfx_nvn_tex_edit
