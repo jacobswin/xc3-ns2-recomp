@@ -8,6 +8,8 @@ export const en = {
   strings: {
     "settings.language": "Interface language",
     "settings.savePlay": "Save & play",
+    "padNav.start": "{menu} · Controller navigation",
+    "padNav.active": "{confirm} Select · {back} Back\n← → Adjust · {prev}/{next} Tabs\n{menu} Exit navigation",
     "device.wait": "Press a controller button to identify it.",
     "device.blocked": "Controller preview unavailable.",
     "device.active": "Active",

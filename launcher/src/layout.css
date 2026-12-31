@@ -120,3 +120,18 @@ body {
   color: var(--color-accent, #d0244c);
   outline: none;
 }
+
+#nav { overflow-y: auto; }
+#pad-hint {
+  margin-top: auto;
+  padding: var(--space-3);
+  color: var(--color-text-dim);
+  white-space: pre-line;
+  line-height: 1.65;
+}
+.pad-nav #pad-hint { color: var(--color-accent); }
+.pad-nav :focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pad-nav #view :focus { scroll-margin-block: 12px 96px; }
+@media (max-width: 900px) {
+  #pad-hint { display: none; }
+}

@@ -1,4 +1,5 @@
 import './theme.css';
+import { startNavigation } from './pad-navigation.js';
 import './layout.css';
 import './components.css';
 import { listen } from '@tauri-apps/api/event';
@@ -27,6 +28,7 @@ const nav = document.getElementById('nav');
 let cfg = { dump_dir: '' };
 const view = document.getElementById('view');
 let current = null;
+let gameRunning = false;
 let statusHandler = null;
 let setupHandler = null;
 let logHandler = null;
@@ -94,7 +96,10 @@ async function go(page, opts = {}) {
 }
 
 async function boot() {
-  await listen('game-status', (ev) => statusHandler && statusHandler(ev.payload));
+  await listen('game-status', (ev) => {
+    gameRunning = ev.payload.state === 'running';
+    statusHandler?.(ev.payload);
+  });
   await listen('setup-status', (ev) => setupHandler && setupHandler(ev.payload));
   await listen('setup-log', (ev) => logHandler && logHandler(ev.payload));
   try {
@@ -106,6 +111,8 @@ async function boot() {
   drawShell();
   // first run: no game files chosen yet
   updates.autoCheck();
+  gameRunning = (await api('game_status').catch(() => null))?.state === 'running';
+  startNavigation(go, () => gameRunning);
   go(cfg.dump_dir ? 'play' : 'setup', { firstRun: !cfg.dump_dir });
 }
 

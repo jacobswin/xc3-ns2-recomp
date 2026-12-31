@@ -11,7 +11,8 @@ ORIGIN = "http://launcher.test"
 MOCK = r"""
 window.pads = [];
 window.updateRequests = [];
-navigator.getGamepads = () => window.pads;
+window.samples = 0;
+navigator.getGamepads = () => { window.samples++; return window.pads; };
 window.__TAURI_INTERNALS__ = {
   transformCallback: () => 1,
   invoke: async (cmd, args) => {
@@ -21,6 +22,12 @@ window.__TAURI_INTERNALS__ = {
       case 'game_status': return {state:'ready'};
       case 'get_overview': return {repo_ok:false};
       case 'read_settings': return {game_dir:'Test', game:{}, controls:{}, controls_exists:true};
+      case 'upscaler_files': {
+        const missing = {found:false, detail:'mock'};
+        return {fsr_upscaling:missing,fsr_framegen:missing,dlss:missing,dlss_framegen:missing};
+      }
+      case 'upscaler_download_manifest': return {repo_url:'mock',dest:'mock',assets:[]};
+      case 'start_dlss_download': window.downloadStarted = true; return;
       case 'save_config':
         if (window.fail) throw 'Mock error';
         localStorage.cfg = JSON.stringify(args.config);
@@ -52,12 +59,74 @@ def route_local(route):
         route.abort()
 
 
+def gamepad_navigation(page):
+    # Wait for actual polling instead of assuming a frame rate. The controller
+    # preview does not poll on these pages, so every sample is from navigation.
+    def sample(button=-1):
+        page.evaluate("""key => {
+          window.samples = 0;
+          window.pads = [{id:'DualSense',index:1,axes:[0,0],mapping:'standard',connected:true,
+            buttons:Array.from({length:16}, (_,i) => ({pressed:i===key}))}];
+        }""", button)
+        page.wait_for_function("window.samples >= 2")
+
+    def press(button):
+        sample(button)
+        sample()
+
+    sample()
+    expect(page.locator("#pad-hint")).to_contain_text("Options")
+    press(9)
+    expect(page.locator("[data-page=play]")).to_be_focused()
+    for _ in range(4):
+        press(13)
+    expect(page.locator("[data-page=settings]")).to_be_focused()
+    press(0)
+    expect(page.locator('[data-tab="0"]')).to_be_focused()
+    press(4)
+    expect(page.locator('[data-tab="9"]')).to_have_class("btn primary")
+    press(5)
+    expect(page.locator('[data-tab="0"]')).to_have_class("btn primary")
+    press(14)
+    expect(page.locator('[data-tab="9"]')).to_be_focused()
+    press(15)
+    expect(page.locator('[data-tab="0"]')).to_be_focused()
+    page.click('[data-dl-start=dlss]')
+    expect(page.locator('[data-modal-cancel]')).to_be_focused()
+    press(13)
+    press(5)
+    expect(page.locator('[data-modal-ok]')).to_be_focused()
+    expect(page.locator('[data-tab="0"]')).to_have_class("btn primary")
+    press(1)
+    expect(page.locator('[aria-modal=true]')).to_have_count(0)
+    assert not page.evaluate("window.downloadStarted")
+    page.focus('[data-tab="0"]')
+    for _ in range(4):
+        press(4)
+    expect(page.locator('[data-tab="6"]')).to_have_class("btn primary")
+    press(0)
+    mapping = page.locator("[data-f=padmap_south]")
+    expect(mapping).to_be_focused()
+    press(15)
+    expect(mapping).to_have_value("none")
+    expect(mapping).to_be_focused()
+    press(14)
+    expect(mapping).to_have_value("default")
+    press(1)
+    expect(page.locator("[data-page=settings]")).to_be_focused()
+    assert page.evaluate("localStorage.edits === undefined")
+    page.evaluate("window.pads=[]")
+    expect(page.locator("#pad-hint")).to_have_count(0)
+    expect(page.locator("body")).not_to_have_class("pad-nav")
+
+
 def smoke(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route("**/*", route_local)
     page.add_init_script(MOCK)
     page.goto(ORIGIN)
+    gamepad_navigation(page)
     page.click("[data-page=settings]")
     expect(page.locator("[data-tab]")).to_have_count(10)
     expect(page.locator("[data-f]")).to_have_count(75)
@@ -115,7 +184,7 @@ def smoke(page):
     expect(page.locator("#overlaps")).to_contain_text("<img>.bin")
     expect(page.locator("#overlaps img")).to_have_count(0)
     assert not errors, errors
-    print("PASS: mock IPC, language persistence, controller hotplug, remap edit, update consent and conflict preview")
+    print("PASS: mock IPC, language persistence, controller navigation and hotplug, remap edit, update consent and conflict preview")
 
 
 if __name__ == "__main__":

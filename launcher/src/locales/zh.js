@@ -460,6 +460,8 @@ export const zh = {
     "keyboard": "键盘",
     "settings.language": "界面语言",
     "settings.savePlay": "保存并启动",
+    "padNav.start": "按 {menu} 开启手柄导航",
+    "padNav.active": "{confirm} 确认 · {back} 返回\n← → 调整 · {prev}/{next} 切换标签页\n按 {menu} 退出导航",
     "device.wait": "按下手柄任意按键以识别设备。",
     "device.blocked": "无法访问手柄预览。",
     "device.active": "当前设备",
