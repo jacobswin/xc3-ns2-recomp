@@ -3,6 +3,8 @@ project(xc3_cloud_portable_tests LANGUAGES CXX)
 if(NOT DEFINED XC3_SOURCE)
   message(FATAL_ERROR "Pass -DXC3_SOURCE=/path/to/source-only checkout")
 endif()
+# Normalize native PowerShell paths before expanding them in target source lists.
+file(TO_CMAKE_PATH "${XC3_SOURCE}" XC3_SOURCE)
 set(RT "${XC3_SOURCE}/third_party/fefw-recomp/runtime")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
