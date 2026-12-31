@@ -125,6 +125,10 @@ struct LivePadConfig {
 };
 LivePadConfig live_pad_config();
 
+// Keep the existing LivePadConfig ABI. Index by PadSrc, with ~0ull for the built-in mapping.
+struct LivePadRemap { uint64_t buttons[16]; };
+LivePadRemap live_pad_remap();
+
 // The binding context, for a game that knows better than the play layer when it is in a menu. Play mode normally decides this once per
 // frame from its own frame hook (GamePlay::frame_update); a game without that hook can report it here instead, once per rendered frame.
 // Nothing else changes: a binding of the given context applies, an `all` binding still applies unless the same input has a binding of

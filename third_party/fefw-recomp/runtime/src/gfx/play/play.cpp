@@ -284,6 +284,8 @@ struct G {
     std::atomic<float> vib[2][2] = {};   // [hand][low, high] amplitude
 
     // external input source bridge (xc3_boot's LiveInput): lock-free pad config & pad state -> F1 menu/monitor
+    // Inverted so initial zero means kPadDefault, including before load().
+    std::atomic<uint64_t> pad_cfg_remap[kPadSrcCount]{};
     std::atomic<bool> pad_cfg_label_abxy{false};
     std::atomic<int> pad_cfg_prompt_style{static_cast<int>(PromptStyle::Auto)};
     std::atomic<int> pad_cfg_prompt_confirm{static_cast<int>(ConfirmButton::South)};
@@ -363,6 +365,8 @@ void apply_audio(const AudioSettings& a) { audio::set_master_volume(static_cast<
 
 void publish_live_pad_config(const PadSettings& p) {
     G& st = g();
+    for (int i = 0; i < kPadSrcCount; ++i)
+        st.pad_cfg_remap[i].store(~p.remap[i], std::memory_order_relaxed);
     st.pad_cfg_label_abxy.store(p.label_abxy, std::memory_order_relaxed);
     st.pad_cfg_ls_dz.store(static_cast<float>(std::clamp(p.stick_deadzone, 0.0, 0.5)), std::memory_order_relaxed);
     st.pad_cfg_rs_dz.store(static_cast<float>(std::clamp(p.right_deadzone, 0.0, 0.5)), std::memory_order_relaxed);
@@ -1832,6 +1836,15 @@ void set_external_context(int ctx) {
 int external_context() {
     G& st = g();
     return st.engine ? static_cast<int>(st.engine->context()) : static_cast<int>(Ctx::Menu);
+}
+
+LivePadRemap live_pad_remap() {
+    const G& st = g();
+    LivePadRemap result{};
+    static_assert(sizeof(result.buttons) == sizeof(uint64_t) * kPadSrcCount);
+    for (int i = 0; i < kPadSrcCount; ++i)
+        result.buttons[i] = ~st.pad_cfg_remap[i].load(std::memory_order_relaxed);
+    return result;
 }
 
 LivePadConfig live_pad_config() {

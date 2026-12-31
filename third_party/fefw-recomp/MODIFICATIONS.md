@@ -499,3 +499,8 @@ git log --oneline 6f1d964..HEAD -- third_party/fefw-recomp
   - `runtime/src/gfx/extras/hdr_math.{h,cpp}`: `hdr_auto_adapter_matches()` returns false only when both LUIDs are valid and unequal.
   - `runtime/src/gfx/vk_renderer.cpp`: in auto mode, after the Windows-HDR check, an adapter LUID mismatch forces SDR output and logs both LUIDs plus the monitor name; `mode = on` and `mode = native` are untouched.
   - `runtime/tests/gfx/test_hdr_math.cpp`, `runtime/tests/gfx/test_win_display.cpp`: cover the five LUID-match combinations and the default `DisplayHdrInfo` LUID fields (plus a non-zero LUID when a valid query reports one).
+
+- **2026-12-31 (controller input and portable validation):**
+  - `runtime/include/nxrt/play.h`, `runtime/src/gfx/play/play.cpp` expose the 16 configured pad outputs to the external input source without changing the layout of LivePadConfig.
+  - `runtime/src/gfx/play/play_ui.cpp` shows connected devices in F1, with neutral position numbers for unknown controllers.
+  - `runtime/tests/gfx/test_play_pad.cpp` checks this fork's positional defaults and explicitly checks remaps with both label and position settings.

@@ -438,6 +438,7 @@ export const zh = {
     "ultra performance": "超级性能",
     "console": "跟随主机",
     "default": "默认",
+    "none": "不绑定",
     "windowed": "窗口化",
     "borderless": "无边框",
     "exclusive": "独占全屏",

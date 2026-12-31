@@ -63,6 +63,7 @@
 #include "xc3_party_switch.h"
 #include "xc3_prompts.h"
 #include "active_pad.h"
+#include "pad_buttons.h"
 #include "voice/xc3_voice_overlay.h"
 
 #include "play_types.h"
@@ -824,9 +825,8 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
         }
         xc3::prompts::note_pad_id(selector.update(samples));
         const bool confirm_swap = xc3::prompts::swap_confirm_active();
-        static bool prev_south = false, prev_east = false;
-        static bool south_swap_latch = false, east_swap_latch = false;
-        bool any_south = false, any_east = false;
+        static xc3::PadButtons mapped;
+        uint32_t held = 0;
         for (size_t i = 0; i < n; ++i) {
             if (!samples[i].id) continue;
             const auto& raw = states[i];
@@ -838,67 +838,15 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
             const bool raw_mode = (m == 0 && raw.raw_buttons != 0);
             raw_buttons |= raw_mode ? raw.raw_buttons : m;
             raw_unmapped |= raw.raw_buttons;
-            auto has = [&](int bit) { return (m >> bit) & 1u; };
-            auto hasr = [&](int bit) { return (raw.raw_buttons >> bit) & 1u; };
-            // Face mapping, the same answer the button icons use (xc3::prompts::swap_confirm_active):
-            // - Xbox/PlayStation with [prompts] confirm = south (the default): South=A (confirm), East=B (cancel), West=X, North=Y.
-            // - [prompts] confirm = east, or a Switch pad / Switch style: the console's diamond (East=A, South=B, North=X, West=Y).
-            // Per-button rising-edge latch prevents accidental misfire while the setting changes with a button held.
-            const bool legacy_label_fallback = confirm_swap;
-            auto map_face = [&](bool south, bool east, bool west, bool north) {
-                if (south) phys_face |= 0x1u;
-                if (east)  phys_face |= 0x2u;
-                if (west)  phys_face |= 0x4u;
-                if (north) phys_face |= 0x8u;
-                if (south) any_south = true;
-                if (east)  any_east = true;
-                if (west)  pb |= btn(legacy_label_fallback ? kBtnX : kBtnY);
-                if (north) pb |= btn(legacy_label_fallback ? kBtnY : kBtnX);
-            };
-            if (raw_mode) {
-                map_face(hasr(0), hasr(1), hasr(2), hasr(3));
-                if (hasr(4)) pb |= btn(kBtnL);
-                if (hasr(5)) pb |= btn(kBtnR);
-                if (hasr(6)) pb |= btn(kBtnMinus);
-                if (hasr(7)) pb |= btn(kBtnPlus);
-                if (hasr(8)) pb |= btn(kBtnStickL);
-                if (hasr(9)) pb |= btn(kBtnStickR);
-                if (hasr(11)) pb |= btn(kBtnUp);
-                if (hasr(12)) pb |= btn(kBtnDown);
-                if (hasr(13)) pb |= btn(kBtnLeft);
-                if (hasr(14)) pb |= btn(kBtnRight);
-            } else {
-                map_face(has(0), has(1), has(2), has(3));
-                if (has(9)) pb |= btn(kBtnL);
-                if (has(10)) pb |= btn(kBtnR);
-                if (has(6)) pb |= btn(kBtnPlus);
-                if (has(4)) pb |= btn(kBtnMinus);
-                if (has(7)) pb |= btn(kBtnStickL);
-                if (has(8)) pb |= btn(kBtnStickR);
-                if (has(11)) pb |= btn(kBtnUp);
-                if (has(12)) pb |= btn(kBtnDown);
-                if (has(13)) pb |= btn(kBtnLeft);
-                if (has(14)) pb |= btn(kBtnRight);
-            }
-            if (raw.axes[4] > 8000) pb |= btn(kBtnZL);
-            if (raw.axes[5] > 8000) pb |= btn(kBtnZR);
+            held |= xc3::physical_buttons(raw);
             // sticks: keep the largest deflection any pad reports, so a second (silent) pad cannot zero a real one
             if (raw.axes[0] * raw.axes[0] > px * px) px = raw.axes[0];
             { const int v = -raw.axes[1]; if (v * v > py * py) py = v; }   // SDL y is down-positive, hid y is up-positive
             if (raw.axes[2] * raw.axes[2] > prx * prx) prx = raw.axes[2];
             { const int v = -raw.axes[3]; if (v * v > pry * pry) pry = v; }
         }
-        const bool want_swap_ab = confirm_swap;
-        if (any_south) {
-            if (!prev_south) south_swap_latch = want_swap_ab;
-            pb |= btn(south_swap_latch ? kBtnA : kBtnB);
-        }
-        if (any_east) {
-            if (!prev_east) east_swap_latch = want_swap_ab;
-            pb |= btn(east_swap_latch ? kBtnB : kBtnA);
-        }
-        prev_south = any_south;
-        prev_east = any_east;
+        phys_face = static_cast<uint8_t>(held & 15u);
+        pb = mapped.map(held, confirm_swap, nxrt::play::live_pad_remap().buttons);
 
         // What the pad reports, before anything is applied: the F1 calibration shows it and stores the rest position.
         nxrt::play::publish_raw_left_stick(static_cast<float>(px) / 32767.0f, static_cast<float>(py) / 32767.0f);
