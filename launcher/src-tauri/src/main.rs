@@ -1192,24 +1192,26 @@ mod tests {
 
     #[test]
     fn layout_migration_failure_leaves_the_flat_install_alone() {
-        // a flat install whose interpreter cannot be started (a half-copied or broken payload): the launcher must run in
-        // the flat layout instead of failing to start
+        // Exercise a real process creation error without asking Windows to load a malformed EXE
+        // (which can trigger a modal OS error dialog on unattended runners).
         let root = tmp_root("broken");
-        fs::create_dir_all(root.join("tools/python")).unwrap();
-        fs::write(root.join("tools/python/python.exe"), b"not an executable").unwrap();
-        fs::create_dir_all(root.join("engine")).unwrap();
-        fs::write(root.join("engine/xc3_setup.py"), b"print('hi')").unwrap();
-        fs::create_dir_all(root.join("runtime")).unwrap();
-        fs::write(root.join("runtime/xc3_rt.dll"), b"rt").unwrap();
-
-        let layout = ensure_layout(&root);
+        put_payload(&root, None);
+        put_player_files(&root);
+        let layout = ensure_layout_with(&root, |root, python| {
+            // Simulate a package update temporarily moving the interpreter between probe and start.
+            let parked = python.with_extension("parked");
+            fs::rename(python, &parked).unwrap();
+            let result = migrate_layout(root, python);
+            fs::rename(parked, python).unwrap();
+            result
+        });
         assert_eq!(layout.payload, root, "the flat layout stays the payload root");
         assert!(!layout.migrated);
-        assert!(!layout.note.is_empty(), "the reason is logged, not shown");
-        // nothing was moved or deleted
+        assert!(layout.note.starts_with("cannot run "), "{}", layout.note);
         assert!(root.join("tools/python/python.exe").is_file());
-        assert!(root.join("runtime/xc3_rt.dll").is_file());
+        assert_eq!(fs::read(root.join("runtime/xc3_rt.dll")).unwrap(), b"rt");
         assert!(!root.join("app").join("runtime").exists());
+        assert_player_files(&root);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -1524,23 +1526,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A running program whose image is inside the folder: Windows cannot delete a mapped file, so removing that folder
-    /// fails. 
-    #[cfg(windows)]
-    fn hold_image_in(dir: &Path) -> Option<std::process::Child> {
-        let comspec = std::env::var_os("COMSPEC").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("cmd.exe"));
-        fs::create_dir_all(dir).ok()?;
-        let image = dir.join("held.exe");
-        fs::copy(comspec, &image).ok()?;
-        std::process::Command::new(&image)
-            .args(["/d", "/c", "ping -n 20 127.0.0.1"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .ok()
-    }
-
     #[cfg(windows)]
     #[test]
     fn an_app_that_cannot_be_removed_leaves_the_flat_copy_running() {
@@ -1549,17 +1534,21 @@ mod tests {
         let app = app_dir(&root);
         put_payload(&app, None);
         put_app_marker(&app, "0.3.1");
-        let Some(mut held) = hold_image_in(&app.join("tools")) else {
-            eprintln!("skipped: no helper program could be started");
-            return;
-        };
+        put_player_files(&root);
+        // Deny delete sharing with an actual Windows file handle. No shell, child process,
+        // timing window or silent skip if the fixture cannot be opened.
+        use std::os::windows::fs::OpenOptionsExt;
+        let locked = app.join("runtime/xc3_rt.dll");
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(&locked).unwrap();
         let layout = ensure_layout_with(&root, fake_migrate);
-        let _ = held.kill();
-        let _ = held.wait();
+        drop(held);
         assert_eq!(layout.payload, root, "the flat copy runs");
         assert!(!layout.migrated);
-        assert!(!layout.note.is_empty(), "the reason is logged, not shown");
+        assert!(layout.note.starts_with("cannot replace "), "{}", layout.note);
+        assert!(locked.is_file());
         assert!(root.join("tools/python/python.exe").is_file(), "the flat payload was not touched");
+        assert_eq!(fs::read(root.join("runtime/xc3_rt.dll")).unwrap(), b"rt");
+        assert_player_files(&root);
         let _ = fs::remove_dir_all(&root);
     }
 }

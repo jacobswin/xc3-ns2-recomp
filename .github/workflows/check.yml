@@ -159,9 +159,9 @@ jobs:
         run: ./tools/ci/test-launcher-update.ps1
       - name: Rust tests
         working-directory: launcher/src-tauri
-        # Two tests of the update path start helper processes and stay stuck on some Windows setups (seen on a developer PC,
-        # not yet on a runner): they are skipped until someone has looked at why. Remove the skips to run them.
-        run: cargo test --locked -- --skip an_app_that_cannot_be_removed_leaves_the_flat_copy_running --skip layout_migration_failure_leaves_the_flat_install_alone
+        timeout-minutes: 25
+        run: cargo test --locked
+
 
   native:
     name: Native x64 DLL and embedded Tauri launcher
