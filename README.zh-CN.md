@@ -13,7 +13,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="异度神剑 3 英文战斗界面参考图"></p>
 
-<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="27.7% · 开发进度"></p>
+<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="27.9% · 开发进度"></p>
 
 > [!IMPORTANT]
 > **仓库不包含游戏文件。** 请使用本人合法购买并自行转储的未加密游戏。启动器直接读取明文 `.nup` 容器，不提供解密功能。游戏文件、密钥、生成的代码和游戏程序、着色器缓存及存档只留在本机，禁止上传至问题报告、GitHub 或 Cloud。
@@ -64,7 +64,7 @@
 | 存档管理 | 2.8% | ![47.5%](docs/assets/module-13.svg) |
 | 模组管理 | 2.8% | ![51.7%](docs/assets/module-14.svg) |
 | 启动器 | 2.4% | ![49.2%](docs/assets/module-15.svg) |
-| 自动更新 | 2.4% | ![30.0%](docs/assets/module-16.svg) |
+| 自动更新 | 2.4% | ![36.7%](docs/assets/module-16.svg) |
 | 性能监控 | 4.0% | ![19.2%](docs/assets/module-17.svg) |
 | 稳定性与兼容性 | 4.0% | ![32.5%](docs/assets/module-18.svg) |
 

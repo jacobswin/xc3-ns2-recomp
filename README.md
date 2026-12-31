@@ -13,7 +13,7 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="Xenoblade Chronicles 3 combat with English HUD (reference screenshot)"></p>
 
-<p align="center"><img src="docs/assets/progress.svg" width="420" alt="27.7% · Development progress"></p>
+<p align="center"><img src="docs/assets/progress.svg" width="420" alt="27.9% · Development progress"></p>
 
 > [!IMPORTANT]
 > **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
@@ -64,7 +64,7 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 | Save management | 2.8% | ![47.5%](docs/assets/module-13.svg) |
 | Mods | 2.8% | ![51.7%](docs/assets/module-14.svg) |
 | Launcher | 2.4% | ![49.2%](docs/assets/module-15.svg) |
-| Updates | 2.4% | ![30.0%](docs/assets/module-16.svg) |
+| Updates | 2.4% | ![36.7%](docs/assets/module-16.svg) |
 | Performance tools | 4.0% | ![19.2%](docs/assets/module-17.svg) |
 | Stability and CI | 4.0% | ![32.5%](docs/assets/module-18.svg) |
 

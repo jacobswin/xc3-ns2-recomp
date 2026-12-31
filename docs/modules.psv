@@ -13,6 +13,6 @@ Audio and languages|音频与语言|8|388282e|50 movie playback,25 surround,50 l
 Save management|存档管理|7|4bb915e|65 snapshot,65 restoration,25 import,65 automatic backup,65 rotation,0 thumbnail checks
 Mods|模组管理|7|4bb915e|25 RomFS,25 code patches,65 folder import,65 toggles,65 priority,65 conflict detection
 Launcher|启动器|6|d71cd89|50 setup UI,65 configuration tabs,65 INI editor,50 save and play,65 controller settings,0 controller navigation
-Updates|自动更新|6|62d8531|25 GitHub checks,65 release selection,25 signature verification,65 restart failure rollback,0 runtime update,0 incremental tools
+Updates|自动更新|6|534c241|65 GitHub checks,65 release selection,25 signature verification,65 restart failure rollback,0 runtime update,0 incremental tools
 Performance tools|性能监控|10|4ea2acf|25 FPS overlay,25 timings,65 percentile metrics,0 session replay,0 map tour,0 benchmarks
 Stability and CI|稳定性与兼容性|10|bc6349c|65 source guard,65 portable tests,65 Windows workflow,0 GPU matrix,0 soak tests,0 release acceptance

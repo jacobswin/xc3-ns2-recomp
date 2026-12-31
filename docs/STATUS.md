@@ -184,9 +184,9 @@ Sources · [Architecture](ARCHITECTURE.md) · [Known issues](../TODO-XC3.md) · 
 
 ## Updates · 自动更新
 
-6 d · 30.0% · [62d8531](https://github.com/jacobswin/xc3-ns2-recomp/commit/62d8531)
+6 d · 36.7% · [534c241](https://github.com/jacobswin/xc3-ns2-recomp/commit/534c241)
 
-- GitHub checks — 25%
+- GitHub checks — 65%
 - release selection — 65%
 - signature verification — 25%
 - restart failure rollback — 65%
