@@ -8,7 +8,7 @@
 # run it again on the folder a player ends up with, which is where debug leftovers accumulate.
 param(
     [Parameter(Mandatory = $true)][string]$Path,
-    [ValidateSet('auto', 'package', 'installed')][string]$Mode = 'auto',
+    [ValidateSet('auto', 'package', 'portable', 'installed')][string]$Mode = 'auto',
     [int]$ExpectedSpirv = 0,
     [string]$ExpectCommit = '',
     [switch]$AllowNoFFmpeg    # make-package's own switch: a package built without the film decoders on purpose
@@ -91,7 +91,10 @@ if ($Mode -eq 'auto') {
     $isInstall = (Test-Path -LiteralPath (Join-Path $Path 'setup_state.tsv')) -or
                  (Test-Path -LiteralPath (Join-Path $Path 'xc3_boot.exe')) -or
                  (Test-Path -LiteralPath (Join-Path $Path 'app\tools\python\python.exe'))
-    $Mode = if ($isInstall) { 'installed' } else { 'package' }
+    $Mode = if ((Test-Path -LiteralPath (Join-Path $Path 'xc3-isolated.flag')) -and
+                (Test-Path -LiteralPath (Join-Path $Path 'app\.payload')) -and
+                !(Test-Path -LiteralPath (Join-Path $Path 'xc3_boot.exe'))) { 'portable' }
+            elseif ($isInstall) { 'installed' } else { 'package' }
 }
 Write-Host ("verify " + $Mode + ": " + $Path)
 
@@ -101,7 +104,7 @@ Write-Host ("verify " + $Mode + ": " + $Path)
 # app/ on first start, so an installed tree is checked in app/ and a package tree is checked flat. A legacy install
 # that has not been migrated yet is still legitimate and is checked flat too.
 $Payload = ''
-if ($Mode -eq 'installed' -and (Test-Path -LiteralPath (Join-Path $Path 'app\tools\python\python.exe'))) { $Payload = 'app' }
+if ($Mode -in @('installed', 'portable') -and (Test-Path -LiteralPath (Join-Path $Path 'app\tools\python\python.exe'))) { $Payload = 'app' }
 function P([string]$rel) { if ($Payload) { Join-Path $Payload $rel } else { $rel } }
 if ($Payload) { Write-Host '  note  payload in app\ (installed layout)' }
 
@@ -117,7 +120,7 @@ $ffDlls = @('avcodec-63.dll', 'avformat-63.dll', 'avutil-61.dll', 'swresample-7.
 function MaybeNeed([string]$rel) {
     if ($AllowNoFFmpeg) { Write-Host ("  skip  " + $rel + " (no FFmpeg, on purpose)") } else { Need $rel }
 }
-if ($Mode -eq 'package') {
+if ($Mode -in @('package', 'portable')) {
     foreach ($n in $ffDlls) { MaybeNeed (P (Join-Path 'runtime' $n)) }
     # The bundled overlay face: without it a machine with no Chinese or Korean system font draws '?' for every HUD
     # string taken from the game's message tables (overlay.cpp).
@@ -137,7 +140,20 @@ if ($Mode -eq 'package') {
     foreach ($n in $ffDlls) { MaybeNeed $n }
 }
 Need (P (Join-Path 'engine' 'xc3_setup.py'))
-Need (P (Join-Path 'engine' 'pipeline_keys.seed'))
+if ($Mode -eq 'portable') {
+    foreach ($rel in 'xc3-isolated.flag', 'SHA256SUMS', 'app\.payload', 'SOURCE.txt') { Need $rel }
+    foreach ($rel in 'runtime\xc3_rt.lib', 'engine\nxrt.ini.in', 'tools\python\python.exe', 'tools\build\zig\zig.exe',
+                     'tools\spirv-val\spirv-val.exe', 'tools\spirv_harness\spirv_harness.exe', 'tools\spirv_harness\coreclr.dll',
+                     'tools\analysis\nup_extract.py', 'tools\shader-cache\build_cache.py', 'tools\shader-cache\extract_xc3.py',
+                     'tools\python\Lib\site-packages\games\xc3ns2\config.py', 'tools\python\Lib\site-packages\nxrecomp\program.py',
+                     'third_party\nxrecomp\recomp\include\nxrecomp\cxx.h', 'xc3\src\xc3_stub.cpp') {
+        Need (P $rel)
+    }
+    Absent (P 'engine\pipeline_keys.seed')
+    foreach ($rel in 'runtime', 'tools', 'engine', 'xc3', 'third_party') { Absent $rel }
+} elseif ($Mode -eq 'package' -or !(Test-Path -LiteralPath (Join-Path $Path 'xc3-isolated.flag'))) {
+    Need (P (Join-Path 'engine' 'pipeline_keys.seed'))
+}
 
 # ---- the runtime's linker map -------------------------------------------------------------------------------------
 # Nearly every frame of a freeze report is inside xc3_rt.dll, and the exe is Zig-linked with no map of its own: this is
@@ -165,7 +181,7 @@ function Check-RuntimeMap([string]$mapRel, [string]$dllRel) {
     if ($mt -eq $dt) { Ok ($mapRel + ' belongs to ' + $dllRel) }
     else { Fail ($mapRel + ' is from another build: map 0x' + $mt.ToString('x8') + ', dll 0x' + $dt.ToString('x8')) }
 }
-if ($Mode -eq 'package') {
+if ($Mode -in @('package', 'portable')) {
     Check-RuntimeMap (P (Join-Path 'runtime' 'xc3_rt.map')) (P (Join-Path 'runtime' 'xc3_rt.dll'))
 } else {
     # Beside the exe: that is where the runtime looks, and where the setup copies it.
@@ -189,8 +205,9 @@ if ($forbidden) {
     foreach ($f in $forbidden) { Fail ("debug leftover: " + $f.FullName.Substring($Path.Length + 1) + " (" + [math]::Round($f.Length / 1MB, 1) + " MB)") }
 } else { Ok 'no pdb, log, stall or backup files' }
 
-if ($Mode -eq 'package') {
-    foreach ($d in 'setup_state.tsv', 'xc3_boot.exe', 'shader_cache', 'nup_dump', 'exefs', 'romfs', 'save', 'work', 'setup.log', 'nxrt.ini', 'app') {
+if ($Mode -in @('package', 'portable')) {
+    if ($Mode -eq 'package') { Absent 'app' }
+    foreach ($d in 'setup_state.tsv', 'xc3_boot.exe', 'shader_cache', 'nup_dump', 'exefs', 'romfs', 'save', 'work', 'setup.log', 'nxrt.ini', 'build', 'game', 'setup', 'pipeline_keys.bin', 'pipeline_cache.bin') {
         Absent $d
     }
     Ok 'package mode: no install artefacts'

@@ -187,7 +187,10 @@ jobs:
 
   native:
     name: Native x64 DLL and embedded Tauri launcher
-    needs: [python-tests, runtime-tests, launcher]
+    needs: [python-tests, runtime-tests, launcher, portable-shaders]
+    if: >-
+      !cancelled() && needs.python-tests.result == 'success' && needs.runtime-tests.result == 'success' &&
+      needs.launcher.result == 'success' && (needs.portable-shaders.result == 'success' || needs.portable-shaders.result == 'skipped')
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -211,14 +214,24 @@ jobs:
           rustup toolchain install 1.99.1-x86_64-pc-windows-msvc --profile minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=1.99.1-x86_64-pc-windows-msvc" >> $env:GITHUB_ENV
+      - name: Download the tested shader tools from this run
+        if: needs.portable-shaders.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shader-tools-${{ github.sha }}
+          path: build/portable
+      - name: Prepare the isolated package toolchain and FFmpeg
+        if: needs.portable-shaders.result == 'success'
+        run: python tools/ci/stage_portable.py prepare
       - name: Build from source without a game or lifted modules
         shell: pwsh
-        run: ./tools/ci/windows-p0.ps1 -Stage Build
+        run: ./tools/ci/windows-p0.ps1 -Stage Build -Portable:$${{ needs.portable-shaders.result == 'success' }}
       - name: Validate x64 binaries and assemble diagnostic archive
+        if: needs.portable-shaders.result == 'skipped'
         shell: pwsh
         run: python tools/ci/stage_p0.py "$env:RUNNER_TEMP/p0-x64.zip"
       - name: Retain diagnostic components for seven days
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev/p0-validation' || github.ref == 'refs/heads/dev/integration' || github.ref == 'refs/heads/feature/windows-validation')
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev/p0-validation' || github.ref == 'refs/heads/dev/integration')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: p0-x64-${{ github.sha }}
@@ -226,3 +239,115 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+      - name: Assemble, re-extract and smoke-test the exact Windows test ZIP
+        if: needs.portable-shaders.result == 'success'
+        run: python tools/ci/stage_portable.py build
+      - name: Retain the complete Windows test ZIP for seven days
+        if: needs.portable-shaders.result == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build/portable/XC3-Test-*-Windows-x64.zip
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Transfer verification part 01
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-01.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-01
+          path: build/portable/verification/chunk-01.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 02
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-02.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-02
+          path: build/portable/verification/chunk-02.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 03
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-03.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-03
+          path: build/portable/verification/chunk-03.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 04
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-04.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-04
+          path: build/portable/verification/chunk-04.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 05
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-05.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-05
+          path: build/portable/verification/chunk-05.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 06
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-06.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-06
+          path: build/portable/verification/chunk-06.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 07
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-07.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-07
+          path: build/portable/verification/chunk-07.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 08
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-08.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-08
+          path: build/portable/verification/chunk-08.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 09
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-09.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-09
+          path: build/portable/verification/chunk-09.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Transfer verification part 10
+        if: needs.portable-shaders.result == 'success' && hashFiles('build/portable/verification/chunk-10.bin') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-10
+          path: build/portable/verification/chunk-10.bin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

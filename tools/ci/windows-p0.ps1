@@ -3,7 +3,8 @@
 # Run from a dedicated checkout. Neither stage takes game inputs.
 param(
     [Parameter(Mandatory)][ValidateSet('Test', 'Build')][string]$Stage,
-    [ValidateRange(1, 64)][int]$Jobs = 4
+    [ValidateRange(1, 64)][int]$Jobs = 4,
+    [switch]$Portable
 )
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
@@ -67,9 +68,14 @@ try {
     # The split DLL project never links the user's translated modules. Keep this build separate from a local package.
     $prefix = "$env:VCPKG_ROOT/installed/x64-windows-static"
     $out = 'build/p0-dll'
+    $features = @()
+    if ($Portable) {
+        $ffmpeg = (Resolve-Path -LiteralPath "$root/build/portable/ffmpeg").Path.Replace('\', '/')
+        $features += "-DNXRT_FFMPEG_DIR=$ffmpeg"
+    }
     cmake --fresh -S xc3/release -B $out -G Ninja -DCMAKE_BUILD_TYPE=Release `
         -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DNXRT_ASTC2BC7=ON `
-        -DNXRT_ALLOW_NO_VORBIS=OFF "-DNXRT_VORBIS_ROOT=$prefix" "-DNXRT_LIBVPX_ROOT=$prefix"
+        -DNXRT_ALLOW_NO_VORBIS=OFF "-DNXRT_VORBIS_ROOT=$prefix" "-DNXRT_LIBVPX_ROOT=$prefix" @features
     Assert-Exit 'configure xc3_rt'
     foreach ($key in 'NXRT_LIBVPX_LIB', 'NXRT_LIBVPX_INCLUDE', 'NXRT_VORBIS_LIB', 'NXRT_VORBIS_INCLUDE', 'NXRT_OGG_LIB') {
         if (-not (Select-String -Path "$out/CMakeCache.txt" -Pattern "^${key}:(FILEPATH|PATH)=[A-Za-z]:/")) {

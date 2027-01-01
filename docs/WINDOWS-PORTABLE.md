@@ -1,0 +1,45 @@
+# Isolated Windows x64 validation package
+
+This development build is available on the `feature/windows-validation` branch. The complete player artifact is
+`XC3-Test-<short commit>-Windows-x64.zip`. The standalone shader tools and temporary verification parts in the same
+Actions run are for CI. Players need only the complete ZIP.
+
+## Windows 11 test
+
+1. Extract the whole ZIP to a fresh, short, writable local path such as `F:\XC3Test`. Leave the enclosed
+   `XC3-Test-<short commit>` directory and `xc3-isolated.flag` intact. Keep the package separate from any existing
+   installation and outside cloud sync. Allow approximately 60 GB free space, 16 GB RAM and a Vulkan 1.3 driver.
+2. Run `xc3-launcher.exe`. Check the short commit in About against the folder name. Tauri's version stays independent
+   for update comparisons. This package stores launcher settings under `work/launcher` and skips automatic update checks.
+3. In Setup, pick your own unencrypted NS2 Edition 3.0.0 file or an already unpacked folder. The program
+   `040074F013262001` and data add-on `010074F013263009` are required. Add-ons 1–4 are optional. The launcher
+   starts Setup after a valid first selection. The input is read locally. No decryption, key entry or upload is required.
+4. Allow extraction, local ARM64 translation, native compilation and linking, shader translation and warm-up to finish.
+   After an interruption, reopen Setup to resume. Press Play when ready. Verify boot, scene rendering, audio, controls,
+   F1, F10 and a second launch on the real PC.
+5. For local diagnosis, PowerShell 7 can read the status from inside the test directory.
+
+```powershell
+Get-Content -LiteralPath .\setup\status.json -Raw | ConvertFrom-Json | Select-Object -ExpandProperty steps
+Get-Content -LiteralPath .\setup.log -Tail 30
+```
+
+Also inspect `setup/setup.log`, `setup/prefill.log` and `work/logs` locally when present. Keep archives, title data,
+generated code, caches, keys, saves and raw logs off GitHub and cloud services. The package omits the optional pipeline
+seed. Driver caches and title-specific results are produced on the local machine. Initial play may have additional stalls.
+
+## Rebuilding the public tools
+
+Use a fresh checkout of the commit in `SOURCE.txt`. The Windows jobs in `.github/workflows/check.yml` specify the
+runner, tool versions, build order and acceptance checks. The shader job runs `python tools/ci/portable_deps.py shaders`.
+The native job reads its `build/portable/shader-tools.zip`, runs `python tools/ci/stage_portable.py prepare`, builds
+with `./tools/ci/windows-p0.ps1 -Stage Build -Portable` and runs `python tools/ci/stage_portable.py build`.
+Compiler sources come from the tracked fefw-recomp tree plus the documented patches and profile in
+`tools/lifter/stage-vendored.py`. Source URLs, checksums, notices and package manifests are in
+`tools/ci/windows-portable.lock.json`, `tools/build/requirements-embed.txt` and the ZIP's `licenses/` directory.
+The shader translator uses the original pinned commit through a mirror with a separately pinned archive digest.
+
+CI verifies every archived file and extracts the actual ZIP. The isolated test uses a generated plaintext fixture,
+seven tiny generated modules and standalone shader tests. It checks package imports, native linking and loading the
+runtime DLL with the developer PATH removed. It skips game-dependent shader extraction and boot. Hardware and
+real-input acceptance remain local. This workflow does not create releases or change stable branches.
