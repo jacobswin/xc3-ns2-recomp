@@ -514,6 +514,7 @@ export const pt = {
     "update.auto": "Verificar atualizações ao iniciar",
     "update.before": "Antes de atualizar",
     "update.requirements": "O PowerShell 7 verifica versões estáveis públicas no GitHub sem login. O download e o reinício só ocorrem após confirmação.",
+    "update.portable": "Verifique manualmente as versões estáveis com o PowerShell 7. Baixe o ZIP completo no GitHub e extraia-o em uma nova pasta. A instalação atual permanece intacta.",
     "update.scope": "Só o iniciador assinado é substituído. A versão anterior fica em .bak. O runtime, as configurações, os jogos salvos e os arquivos do jogo continuam intactos.",
     "update.confirm": "Instalar o iniciador {version} e reiniciar? Salve suas alterações primeiro.",
     "update.idle": "Ainda não verificado.",

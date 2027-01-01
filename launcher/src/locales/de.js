@@ -514,6 +514,7 @@ export const de = {
     "update.auto": "Beim Start nach Updates suchen",
     "update.before": "Vor dem Update",
     "update.requirements": "PowerShell 7 prüft öffentliche stabile GitHub-Versionen ohne Anmeldung. Download und Neustart erfolgen erst nach Bestätigung.",
+    "update.portable": "Mit PowerShell 7 manuell nach stabilen Versionen suchen. Lade das vollständige ZIP auf GitHub herunter und entpacke es in einen neuen Ordner. Deine aktuelle Installation bleibt erhalten.",
     "update.scope": "Nur der signierte Launcher wird ersetzt. Die alte Version bleibt als .bak erhalten. Laufzeit, Einstellungen, Spielstände und Spieldateien bleiben unverändert.",
     "update.confirm": "Launcher {version} installieren und neu starten? Speichere zuerst deine Änderungen.",
     "update.idle": "Noch nicht geprüft.",

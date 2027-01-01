@@ -69,3 +69,15 @@ pub async fn launcher_update(
     .await
     .map_err(|e| e.to_string())?
 }
+
+/// Isolated bundles update as a whole. Only open this repository's fixed, stable release page.
+#[tauri::command]
+pub fn open_stable_release() -> Result<(), String> {
+    const URL: &str = "https://github.com/jacobswin/xc3-ns2-recomp/releases/latest";
+    let windows = std::env::var_os("SystemRoot").ok_or("Windows required")?;
+    Command::new(std::path::PathBuf::from(windows).join("explorer.exe"))
+        .arg(URL)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("{e}. {URL}"))
+}

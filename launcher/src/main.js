@@ -98,7 +98,7 @@ async function go(page, opts = {}) {
   drawNav();
   view.scrollTop = 0;
   try {
-    await PAGES[page].mod.render(view, { ...ctx, section: page, active: () => current === page, ...opts });
+    await PAGES[page].mod.render(view, { ...ctx, isolated: !!cfg.isolated, section: page, active: () => current === page, ...opts });
   } catch (e) {
     view.innerHTML = `<div class="page"><div class="banner danger">${icon('circle-x')}<div>${esc(errText(e))}</div></div></div>`;
     toast(errText(e), 'error');

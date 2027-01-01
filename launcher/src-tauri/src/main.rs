@@ -1150,6 +1150,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             manage_library,
             updater::launcher_update,
+            updater::open_stable_release,
             get_config,
             save_config,
             load_wallpaper,

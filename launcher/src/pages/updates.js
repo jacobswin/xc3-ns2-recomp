@@ -35,7 +35,7 @@ export function autoCheck() {
   if (enabled() && /Windows/.test(navigator.userAgent)) void check();
 }
 
-export async function render(el) {
+export async function render(el, { isolated = false } = {}) {
   const version = await getVersion();
   const page = document.createElement('div');
   page.className = 'page';
@@ -48,16 +48,21 @@ export async function render(el) {
         <p role="status">${esc(message())}</p>
         <div class="row wrap">
           <button class="btn" id="check" ${busy?'disabled':''}>${esc(t('update.check'))}</button>
-          ${latest ? `<button class="btn primary" id="upgrade" ${busy?'disabled':''}>${esc(t('update.restart'))}</button>` : ''}
+          ${latest && isolated ? `<button class="btn primary" id="release" ${busy?'disabled':''}>GitHub · v${esc(latest)} ↗</button>` : ''}
+          ${latest && !isolated ? `<button class="btn primary" id="upgrade" ${busy?'disabled':''}>${esc(t('update.restart'))}</button>` : ''}
         </div>
-        <label class="row"><input type="checkbox" id="auto" ${enabled()?'checked':''}> ${esc(t('update.auto'))}</label>
+        ${isolated ? '' : `<label class="row"><input type="checkbox" id="auto" ${enabled()?'checked':''}> ${esc(t('update.auto'))}</label>`}
       </div>
       <div class="card"><h2>${esc(t('update.before'))}</h2>
-        <p>${esc(t('update.requirements'))}</p>
-        <p>${esc(t('update.scope'))}</p>
+        ${isolated ? `<p>${esc(t('update.portable'))}</p>` :
+          `<p>${esc(t('update.requirements'))}</p><p>${esc(t('update.scope'))}</p>`}
       </div>`;
     page.querySelector('#check').onclick = () => check();
-    page.querySelector('#auto').onchange = e => localStorage.setItem(pref,e.target.checked?'on':'off');
+    page.querySelector('#auto')?.addEventListener('change', e => localStorage.setItem(pref,e.target.checked?'on':'off'));
+    page.querySelector('#release')?.addEventListener('click', async () => {
+      try { await api('open_stable_release'); }
+      catch(e) { failure = errText(e); draw(); }
+    });
     page.querySelector('#upgrade')?.addEventListener('click', () => {
       if (window.confirm(t('update.confirm', {version: latest}))) void check(latest);
     });

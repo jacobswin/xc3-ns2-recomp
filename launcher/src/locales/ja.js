@@ -514,6 +514,7 @@ export const ja = {
     "update.auto": "起動時に更新を確認",
     "update.before": "更新前の注意",
     "update.requirements": "PowerShell 7 で GitHub の公開安定版を確認します。ログインは不要です。確認後にのみダウンロードして再起動します。",
+    "update.portable": "PowerShell 7 で安定版を手動で確認します。GitHub から完全版の ZIP をダウンロードし、新しいフォルダーに展開してください。現在の環境はそのまま残ります。",
     "update.scope": "署名済みのランチャーのみ置き換え、旧版を .bak に保存します。ランタイム、設定、セーブ、ゲームファイルは変更しません。",
     "update.confirm": "ランチャー {version} をインストールして再起動しますか？変更を先に保存してください。",
     "update.idle": "未確認です。",

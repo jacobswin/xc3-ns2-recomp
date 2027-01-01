@@ -514,6 +514,7 @@
     "update.auto": "",
     "update.before": "",
     "update.requirements": "",
+    "update.portable": "Use PowerShell 7 to check for stable versions manually. Open the release on GitHub and extract the full ZIP to a new folder. Your current installation stays intact.",
     "update.scope": "",
     "update.confirm": "",
     "update.idle": "",

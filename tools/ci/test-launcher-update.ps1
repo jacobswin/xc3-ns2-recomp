@@ -116,6 +116,17 @@ try {
     }
     $script:response = 200
     Expect-UpdateError 'Invalid release metadata.'
+    $marker = Join-Path $dir 'xc3-isolated.flag'
+    Set-Content -LiteralPath $marker -Value 'isolated'
+    $env:XC3_UPDATE_VERSION = '0.1.0-rc.1'
+    $script:release = @{tag_name='v0.1.0';assets=@(@{name='portable.zip'})}
+    if (((Invoke-LauncherUpdate | ConvertFrom-Json).version) -cne '0.1.0') {throw 'isolated stable discovery'}
+    if ($script:downloadCount -ne 0) {throw 'automatic download in isolated mode'}
+    $env:XC3_UPDATE_ACTION = 'stage'
+    Expect-UpdateError 'Release has no unique x64 launcher.'
+    $env:XC3_UPDATE_ACTION = 'check'
+    $env:XC3_UPDATE_VERSION = '0.0.9'
+    Remove-Item -LiteralPath $marker
     $asset.browser_download_url = 'https://example.invalid/untrusted'
     $script:release = @{tag_name='v0.0.10';assets=@($asset)}
     if (((Invoke-LauncherUpdate | ConvertFrom-Json).version) -ne '0.0.10') {throw 'public check'}

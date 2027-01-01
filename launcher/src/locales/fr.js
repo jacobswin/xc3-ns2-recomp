@@ -514,6 +514,7 @@ export const fr = {
     "update.auto": "Vérifier au démarrage",
     "update.before": "Avant la mise à jour",
     "update.requirements": "PowerShell 7 recherche les versions stables publiques sur GitHub sans connexion. Le téléchargement et le redémarrage nécessitent votre accord.",
+    "update.portable": "Vérifiez les versions stables manuellement avec PowerShell 7. Téléchargez le ZIP complet sur GitHub et extrayez-le dans un nouveau dossier. Votre installation reste intacte.",
     "update.scope": "Seul le lanceur signé est remplacé. L’ancienne version est conservée en .bak. Le moteur, les réglages, les sauvegardes et les fichiers du jeu restent intacts.",
     "update.confirm": "Installer le lanceur {version} et redémarrer ? Enregistrez vos modifications avant de continuer.",
     "update.idle": "Pas encore vérifié.",

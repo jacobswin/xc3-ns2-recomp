@@ -514,6 +514,7 @@ export const tw = {
     "update.auto": "啟動時自動檢查更新",
     "update.before": "更新須知",
     "update.requirements": "使用 PowerShell 7 檢查 GitHub 公開正式版，無需登入。確認後才會下載並重啟。",
+    "update.portable": "使用 PowerShell 7 手動檢查正式版。發現更新後，開啟 GitHub 下載完整 ZIP 並解壓縮至新資料夾。目前的安裝保持不變。",
     "update.scope": "僅替換已簽名的啟動器，舊版本保留為 .bak 檔案。執行時、設定、存檔和遊戲檔案保持原樣。",
     "update.confirm": "安裝啟動器 {version} 並重啟？請先儲存變更。",
     "update.idle": "尚未檢查。",

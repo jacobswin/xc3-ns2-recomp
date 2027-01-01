@@ -13,6 +13,7 @@ window.__TAURI_INTERNALS__.invoke = async (cmd,args) => {
   const log = (...event) => window.calls.push(event);
   switch(cmd) {
     case 'plugin:app|version': return window.version;
+    case 'open_stable_release': log(cmd); return;
     case 'get_config': return {lang:"en", dump_dir:window.mode==="failed-link"?"imported":"", isolated:true, game_dir:"", repo_dir:"", jobs:0};
     case 'get_overview': return {repo_ok:true, exe:'mock'};
     case 'setup_status':
@@ -94,6 +95,16 @@ def test(browser, mode):
         expect(page.locator(".build-tag span")).to_have_text("v" + VERSION)
         expect(page.locator(".build-tag code")).to_have_text(revision[:7])
     assert page.evaluate("window.updateRequests") == []
+    if mode == "cancel":
+        page.evaluate("window.release = '0.1.0'")
+        page.click("[data-page=updates]")
+        expect(page.locator("#auto")).to_have_count(0)
+        page.click("#check")
+        expect(page.locator("#release")).to_contain_text("v0.1.0")
+        expect(page.locator("#upgrade")).to_have_count(0)
+        page.click("#release")
+        assert page.evaluate("window.calls.at(-1)") == ["open_stable_release"]
+        assert page.evaluate("window.updateRequests") == [None]
     assert not errors, errors
     page.close()
     print("PASS", mode)

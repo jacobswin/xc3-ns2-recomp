@@ -514,6 +514,7 @@ export const sv = {
     "update.auto": "Sök uppdateringar vid start",
     "update.before": "Före uppdatering",
     "update.requirements": "PowerShell 7 söker efter offentliga stabila versioner på GitHub utan inloggning. Hämtning och omstart kräver din bekräftelse.",
+    "update.portable": "Sök manuellt efter stabila versioner med PowerShell 7. Hämta hela ZIP-filen på GitHub och packa upp den i en ny mapp. Den nuvarande installationen bevaras.",
     "update.scope": "Bara det signerade startprogrammet ersätts. Förra versionen sparas som .bak. Körmiljö, inställningar, sparfiler och spelfiler ändras inte.",
     "update.confirm": "Installera startprogrammet {version} och starta om? Spara ändringarna först.",
     "update.idle": "Inte kontrollerat ännu.",

@@ -59,6 +59,7 @@ export const en = {
     "update.auto": "Check automatically on startup",
     "update.before": "Before updating",
     "update.requirements": "PowerShell 7 checks public GitHub releases without signing in. Download and restart require your confirmation.",
+    "update.portable": "Use PowerShell 7 to check for stable versions manually. Open the release on GitHub and extract the full ZIP to a new folder. Your current installation stays intact.",
     "update.scope": "Only the signed launcher is replaced. A .bak file keeps the previous version. Runtime, settings, saves and game files stay in place.",
     "update.confirm": "Install launcher {version} and restart? Save your changes first.",
     "update.idle": "Not checked yet.",

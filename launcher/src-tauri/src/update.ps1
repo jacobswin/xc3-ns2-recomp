@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $repo = 'jacobswin/xc3-ns2-recomp'
 $assetName = 'xc3-launcher-x64.exe'
 
-function Select-LauncherAsset($release, [string]$current) {
+function Find-StableVersion($release, [string]$current) {
     # The update feed is stable-only. A candidate may install its matching final release.
     $core = '(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}'
     if ($current -cnotmatch ('^(' + $core + ')(-rc\.[1-9][0-9]*)?\z')) { throw 'Invalid installed version.' }
@@ -13,6 +13,12 @@ function Select-LauncherAsset($release, [string]$current) {
     if ($release.draft -or $release.prerelease -or $release.tag_name -cnotmatch ('^v(' + $core + ')\z')) { return }
     $version = $Matches[1]
     if ([version]$version -lt $installed -or ([version]$version -eq $installed -and !$candidate)) { return }
+    return $version
+}
+
+function Select-LauncherAsset($release, [string]$current) {
+    $version = Find-StableVersion $release $current
+    if (!$version) { return }
     $found = @($release.assets | Where-Object { $_.name -ceq $assetName })
     if ($found.Count -ne 1) { throw 'Release has no unique x64 launcher.' }
     $asset = $found[0]
@@ -88,6 +94,13 @@ function Invoke-LauncherUpdate {
     if ($status -eq 404 -and $env:XC3_UPDATE_ACTION -eq 'check') {return 'null'}
     if ($status -ne 200) {throw "GitHub release check failed (HTTP $status)."}
     if (!$result.tag_name -or $result -is [array]) {throw 'Invalid release metadata.'}
+    if ($env:XC3_UPDATE_ACTION -eq 'check' -and
+        (Test-Path -LiteralPath (Join-Path (Split-Path $exe) 'xc3-isolated.flag') -PathType Leaf)) {
+        # Manual package discovery only. No binary is downloaded or trusted through this path.
+        $version = Find-StableVersion $result $env:XC3_UPDATE_VERSION
+        if (!$version) {return 'null'}
+        return (@{version=$version} | ConvertTo-Json -Compress)
+    }
     $asset = Select-LauncherAsset $result $env:XC3_UPDATE_VERSION
     if (!$asset -and $env:XC3_UPDATE_ACTION -eq 'check') {return 'null'}
     if ($env:XC3_UPDATE_ACTION -eq 'stage') {
