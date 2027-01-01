@@ -161,6 +161,13 @@ fn version_cmp(a: &str, b: &str) -> Option<std::cmp::Ordering> {
         // collect() over Option: one unusable segment makes the whole version unusable
         v.split('.').map(|seg| seg.chars().take_while(char::is_ascii_digit).collect::<String>().parse::<u32>().ok()).collect()
     }
+    // Only the official -rc.N suffix changes precedence. Keep old flat package markers readable.
+    fn release(v: &str) -> Option<(&str, Option<u32>)> {
+        let Some((core, serial)) = v.trim().split_once("-rc.") else { return Some((v, None)) };
+        if serial.starts_with('0') || !serial.bytes().all(|d| d.is_ascii_digit()) { return None; }
+        Some((core, Some(serial.parse().ok()?)))
+    }
+    let ((a, rc_a), (b, rc_b)) = (release(a)?, release(b)?);
     let (pa, pb) = (segments(a)?, segments(b)?);
     for i in 0..pa.len().max(pb.len()) {
         match pa.get(i).copied().unwrap_or(0).cmp(&pb.get(i).copied().unwrap_or(0)) {
@@ -168,7 +175,12 @@ fn version_cmp(a: &str, b: &str) -> Option<std::cmp::Ordering> {
             other => return Some(other),
         }
     }
-    Some(std::cmp::Ordering::Equal)
+    Some(match (rc_a, rc_b) {
+        (Some(a), Some(b)) => a.cmp(&b),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
+    })
 }
 
 /// What the one-time layout migration at startup found (#92 phase 2).
@@ -1358,7 +1370,12 @@ mod tests {
         assert_eq!(version_cmp("1.2.1", "1.2"), Some(Ordering::Greater));
         assert_eq!(version_cmp("1", "1.0.0.0"), Some(Ordering::Equal));
         assert_eq!(version_cmp("1.2", "1.2.0.0.1"), Some(Ordering::Less));
-        // a suffix after the digits is ignored
+        assert_eq!(version_cmp("0.1.0-rc.1", "0.1.0"), Some(Ordering::Less));
+        assert_eq!(version_cmp("0.1.0", "0.1.0-rc.9"), Some(Ordering::Greater));
+        assert_eq!(version_cmp("0.1.0-rc.10", "0.1.0-rc.9"), Some(Ordering::Greater));
+        assert_eq!(version_cmp("0.1.0-rc.1", "0.0.4"), Some(Ordering::Greater));
+        assert_eq!(version_cmp("0.1.0-rc.01", "0.1.0"), None);
+        // legacy suffixes after the digits are ignored
         assert_eq!(version_cmp("0.3.1-beta", "0.3.1"), Some(Ordering::Equal));
         assert_eq!(version_cmp("0.3.2-rc1", "0.3.1"), Some(Ordering::Greater));
         // no leading digit anywhere -> the whole version is incomparable

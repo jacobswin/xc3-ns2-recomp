@@ -91,6 +91,8 @@ def test(browser, mode):
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=DIST, text=True).strip()
         expect(page.locator("#build-revision")).to_have_text(revision[:7])
         expect(page.locator(".kv dd").first).to_have_text(VERSION)
+        expect(page.locator(".build-tag span")).to_have_text("v" + VERSION)
+        expect(page.locator(".build-tag code")).to_have_text(revision[:7])
     assert page.evaluate("window.updateRequests") == []
     assert not errors, errors
     page.close()

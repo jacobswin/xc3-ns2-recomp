@@ -12,6 +12,20 @@ $r.prerelease=$false
 $r.tag_name='v0.1.0-beta'
 if (Select-LauncherAsset $r '0.0.9') {throw 'tag'}
 $r.tag_name='v0.1.0'
+if ((Select-LauncherAsset $r '0.1.0-rc.1').version -cne '0.1.0') {throw 'candidate to matching final'}
+if (Select-LauncherAsset $r '0.1.0') {throw 'already stable'}
+if (Select-LauncherAsset $r '0.1.1-rc.1') {throw 'candidate downgrade'}
+$r.draft=$true
+if (Select-LauncherAsset $r '0.1.0-rc.1') {throw 'draft'}
+$r.draft=$false
+$r.tag_name='v0.1.0-rc.1'
+if (Select-LauncherAsset $r '0.0.4') {throw 'stable to candidate'}
+$r.tag_name='v0.10.0'
+if ((Select-LauncherAsset $r '0.9.0').version -cne '0.10.0') {throw 'numeric minor version'}
+$r.tag_name='v0.1.0'
+foreach ($current in @('0.1','0.1.0-rc.01','0.1.0-rc.','0.1.0-rc.1-extra','0.01.0')) {
+    try {Select-LauncherAsset $r $current; throw 'accepted'} catch {if ($_.Exception.Message -ne 'Invalid installed version.'){throw}}
+}
 foreach ($bad in @('WrongFile','Digest','Size','Duplicate')) {
     $item = $asset.Clone()
     $r.assets = @($item)

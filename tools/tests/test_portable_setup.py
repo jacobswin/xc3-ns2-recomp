@@ -2,6 +2,8 @@
 """Small generated NUP archives and synthetic bytes. No external inputs."""
 import hashlib
 import io
+import json
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -16,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tools/analysis"))
 sys.path.insert(0, str(ROOT / "tools/setup"))
 import xc3_setup as setup
 from portable_smoke import fixture, fixture_archive, isolated_windows_env
-from stage_portable import Package, check_name
+from stage_portable import Package, check_name, release_version, VERSION
 import nup_extract as nup
 
 
@@ -26,6 +28,23 @@ class TestPortableSetup(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.input = self.root / "test.nup"
+
+    def test_release_identity_requires_consistent_launcher_and_payload_versions(self):
+        for name in ("package.json", "package-lock.json", "src-tauri/tauri.conf.json",
+                     "src-tauri/Cargo.toml", "src-tauri/Cargo.lock"):
+            dest = self.root / name
+            dest.parent.mkdir(exist_ok=True)
+            shutil.copyfile(ROOT / "launcher" / name, dest)
+        self.assertEqual(release_version(self.root), VERSION)
+        manifest = self.root / "package.json"
+        manifest.write_text(json.dumps({"version": "999.0.0"}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "package.json"):
+            release_version(self.root)
+        config = self.root / "src-tauri/tauri.conf.json"
+        for bad in ("0.1", "v0.1.0", "0.1.0-rc.0", "0.1.0-rc.01", "00.1.0", "0.1.0-beta"):
+            config.write_text(json.dumps({"version": bad}), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported launcher version"):
+                release_version(self.root)
 
     def plan(self):
         data = nup.load(self.input)

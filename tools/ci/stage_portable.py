@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 
 import check_no_game_data as guard
@@ -22,7 +23,29 @@ SCRIPT_PATHS = (
     "shader/cache/ard_index.py", "shader/cache/build_cache.py", "shader/cache/extract_embedded.py",
     "shader/cache/extract_xc3.py", "shader/cache/pack.py", "run/fill-cache.ps1", "run/prefill.ps1",
 )
-VERSION = json.loads((ROOT / "launcher/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["version"]
+
+def release_version(launcher):
+    """Keep the sidebar, About, Rust updater and both portable payload markers in sync."""
+    tauri = launcher / "src-tauri"
+    version = json.loads((tauri / "tauri.conf.json").read_text(encoding="utf-8"))["version"]
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-rc\.[1-9][0-9]*)?", version):
+        raise ValueError(f"unsupported launcher version {version}")
+    npm_lock = json.loads((launcher / "package-lock.json").read_text(encoding="utf-8"))
+    rust_lock = tomllib.loads((tauri / "Cargo.lock").read_text(encoding="utf-8"))
+    versions = {
+        "package.json": json.loads((launcher / "package.json").read_text(encoding="utf-8"))["version"],
+        "package-lock.json": npm_lock["version"],
+        "package-lock.json root": npm_lock["packages"][""]["version"],
+        "Cargo.toml": tomllib.loads((tauri / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"],
+        "Cargo.lock": next(item["version"] for item in rust_lock["package"] if item["name"] == "xc3-launcher"),
+    }
+    for name, actual in versions.items():
+        if actual != version:
+            raise ValueError(f"{name} has {actual}, expected {version} from tauri.conf.json")
+    return version
+
+
+VERSION = release_version(ROOT / "launcher")
 
 
 def check_name(name):
@@ -149,6 +172,7 @@ class Package:
         self.add("app/.payload", json.dumps({"version": VERSION, "from": "validation", "commit": revision}).encode())
         self.add("SOURCE.txt", (
             f"Windows x64 test build from https://github.com/jacobswin/xc3-ns2-recomp/tree/{revision}\n"
+            f"XC3 Recomp {VERSION} (v{VERSION})\n"
             "Rebuild instructions in docs/WINDOWS-PORTABLE.md. See licenses/ for upstream notices and pinned inputs.\n"
             "The package contains no game, game executable, game-generated shader cache or keys.\n"
         ).encode())
