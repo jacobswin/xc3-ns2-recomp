@@ -163,6 +163,28 @@ jobs:
         run: cargo test --locked
 
 
+  portable-shaders:
+    name: Build and test standalone Windows shader tools
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feature/windows-validation'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build translator and validator and exercise synthetic shaders
+        run: python tools/ci/portable_deps.py shaders
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shader-tools-${{ github.sha }}
+          path: build/portable/shader-tools.zip
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
   native:
     name: Native x64 DLL and embedded Tauri launcher
     needs: [python-tests, runtime-tests, launcher]

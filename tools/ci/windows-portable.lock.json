@@ -1,0 +1,37 @@
+{
+  "ryubing": {
+    "url": "https://codeload.github.com/Leuconoe/Ryubing/tar.gz/a82350bb774f70fcbd41c9987bf67a3775409963",
+    "sha256": "ee5bd70f6cd2767b4f95af33955525bb061c19ed2b687967f4aa1da0ae0c0cb8",
+    "license": "MIT",
+    "note": "Same source commit as tools/setup/deps.lock.json. GitHub and Forgejo generate different archives."
+  },
+  "spirv-tools": {
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Tools/tar.gz/refs/tags/vulkan-sdk-1.4.363.0",
+    "sha256": "e6c83a215538fbfd265ccf398d3877985055df1273dbed73912bd05307664688",
+    "license": "Apache-2.0"
+  },
+  "spirv-headers": {
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/496543121ce6419f23d6fa5d7194ba66c36212d2",
+    "sha256": "a9bb9c48713245eacf97cc539b6f1d45405a92d8813f8b82e635f0a085ee9898",
+    "license": "MIT AND CC-BY-4.0",
+    "note": "Revision specified by the above SPIRV-Tools DEPS file."
+  },
+  "ffmpeg": {
+    "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-31-12-43/ffmpeg-n9.1-70-g8012bd6348-win64-gpl-shared-9.1.zip",
+    "sha256": "0f20e09e8488cb414206742534610d12b863a365a85ed654026f1056a3912ca9",
+    "license": "GPL-3.0-or-later",
+    "source": "https://github.com/FFmpeg/FFmpeg/tree/8012bd6348",
+    "build": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-31-12-43"
+  },
+  "python": {
+    "url": "https://api.nuget.org/v3-flatcontainer/python/3.13.17/python.3.13.17.nupkg",
+    "sha256": "dce409744b088f94c6e37ba41f8100c384c27e029e843237364c602d30d475e5",
+    "license": "PSF-2.0"
+  },
+  "zig": {
+    "url": "https://files.pythonhosted.org/packages/5b/f4/d7a0ea1d510fefde47afcd975373a44a86882bad9ab1398837f8c7ea40ca/ziglang-0.17.0.post0-py3-none-win_amd64.whl",
+    "sha256": "bb0eeecea548d8653a96ce4165a462962687e4f0dcea81cba8345ae97b635ee3",
+    "license": "MIT AND Apache-2.0 WITH LLVM-exception",
+    "note": "The Windows x64 Zig 0.17.0 distribution repackaged by ziglang."
+  }
+}
