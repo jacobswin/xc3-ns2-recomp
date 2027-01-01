@@ -7,6 +7,10 @@ XC3 · Windows 11 x64 隔离测试包
 3. 等待提取、静态转译、本机编译与链接、着色器翻译和预热完成。首次设置耗时较长。若中断，可在设置页继续。
    完成后点“开始游戏”。F1 打开游戏内选项，F10 切换性能面板。
 
+版本见侧栏、关于页和 PAYLOAD-VERSION。候选版可通过“更新”手动检查正式版，再将完整包解压到新目录。
+链接失败时，请在此目录用 PowerShell 7 运行 pwsh -NoProfile -File .\Get-XC3Evidence.ps1 -LinkOnly。
+只分享该命令输出的摘要。不要分享原始日志。等待任务停止后再重试。
+
 这是开发测试包。包含启动器、通用运行库、FFmpeg 和本机工具链。无需自行安装开发工具或手动编译。
 本包没有游戏、密钥、转译后的程序或游戏缓存，也不会解密文件。请勿上传游戏内容、存档、缓存、生成的代码或完整日志。
 仅在本机查阅 setup.log、setup\setup.log、setup\status.json、setup\prefill.log 和 work\logs。

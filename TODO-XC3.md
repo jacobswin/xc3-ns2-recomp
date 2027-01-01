@@ -3,6 +3,11 @@
 State: the game boots, plays the opening (cutscenes, movies, subtitles) and runs at a 60 fps target (Quality render mode on a
 laptop-class NVIDIA GPU). This is a milestone, not a finished port. Only the first part of the game has been exercised so far.
 
+## Windows validation follow-up
+
+- [ ] Distinguish preview, Apply & Save and restart in F1. Expose safe in-session edits to the launcher
+  using the runtime's settings queue. See [scope, exclusions and checks](docs/LIVE-SETTINGS.md).
+
 ## Known issues
 
 - **Missing shaders.** About 89% of the game's shaders are extracted from its files. The rest exist in no file: the game builds

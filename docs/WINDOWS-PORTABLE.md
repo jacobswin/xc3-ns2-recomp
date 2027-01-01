@@ -2,15 +2,32 @@
 
 This development build is available on the `feature/windows-validation` branch. The complete player artifact is
 `XC3-Test-<short commit>-Windows-x64.zip`. The standalone shader tools and temporary verification parts in the same
-Actions run are for CI. Players need only the complete ZIP.
+Actions run are for CI. Players need only the complete ZIP. A GitHub pre-release may name the same bytes
+`XC3-Recomp-0.1.0-rc.1-Windows-x64.zip`. The extracted folder keeps its seven-character revision.
+
+## Versions and updates
+
+The first development candidate is `0.1.0-rc.1` (`v0.1.0-rc.1`). The intended stable version is `0.1.0`
+(`v0.1.0`) after local Windows acceptance. Do not publish a candidate as a stable release. Keep the version
+in the Tauri configuration, Cargo and npm manifests and lockfiles identical. The package builder compares
+these values and writes both version markers. The launcher sidebar, About and Updates show this version.
+The short Git revision distinguishes source builds and is never compared as a version.
+
+Portable installations make no automatic update request. Choose **Updates → Check now** in Windows with
+PowerShell 7 installed. This checks public stable metadata only. Candidates recognize the matching final.
+Open the GitHub button, verify the stable ZIP and extract it in a new folder. The checker never installs an
+unsigned binary. The separate signed launcher replacement path still requires a matching trusted publisher.
+Release ZIPs use the same bytes as the Windows CI artifact. Compare the SHA-256 before extracting.
+
+See [live settings](LIVE-SETTINGS.md) for the current F1 behavior and the remaining launcher work.
 
 ## Windows 11 test
 
 1. Extract the whole ZIP to a fresh, short, writable local path such as `F:\XC3Test`. Leave the enclosed
    `XC3-Test-<short commit>` directory and `xc3-isolated.flag` intact. Keep the package separate from any existing
    installation and outside cloud sync. Allow approximately 60 GB free space, 16 GB RAM and a Vulkan 1.3 driver.
-2. Run `xc3-launcher.exe`. Check the short commit in About against the folder name. Tauri's version stays independent
-   for update comparisons. This package stores launcher settings under `work/launcher` and skips automatic update checks.
+2. Run `xc3-launcher.exe`. Check the About version against `PAYLOAD-VERSION` and the short commit against
+   the folder name. This package stores launcher settings under `work/launcher` and skips automatic update checks.
 3. In Setup, pick your own unencrypted NS2 Edition 3.0.0 file or an already unpacked folder. The program
    `040074F013262001` and data add-on `010074F013263009` are required. Add-ons 1–4 are optional. The launcher
    starts Setup after a valid first selection. The input is read locally. No decryption, key entry or upload is required.

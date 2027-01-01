@@ -1,5 +1,19 @@
 # Release notes
 
+## 0.1.0-rc.1 · Windows x64 pre-release
+
+- Choose a legally obtained, unencrypted input in Setup. The included toolchain builds locally in a new isolated directory.
+- Setup validates staged x64 objects and executables before replacement. Eligible transient errors receive one retry.
+  A failed build shows its step and exit code. Run `Get-XC3Evidence.ps1 -LinkOnly` locally to distinguish attempts.
+- The launcher has a new navigation rail and grouped controls. F1 uses a graphite panel, blue focus indicators and
+  segmented categories. Existing bindings and the runtime's Apply & Save behavior are preserved.
+- About, the sidebar and the package show the release version and source revision. A manual update check can discover
+  the matching stable release. Portable installations use the complete ZIP in a fresh directory.
+- This is a candidate for hardware testing. The package does not include the game, keys, saves, game-generated
+  executables or shader caches. Generated test inputs do not establish game compatibility.
+
+## Earlier upstream notes
+
 ## 0.0.4
 
 - **DLSS** (#58, #63, #62): in Performance mode the game uses model K once it also gets a native-size input, because NVIDIA's default model M draws rows of black lines there. A model forced in the NVIDIA app (Latest, M or L) overrides it and brings the lines back: see [TROUBLESHOOTING.md](TROUBLESHOOTING.md). When Streamline warns that the video-memory budget is exceeded (4K on an 8 GB card), DLSS now stays on instead of falling back to the built-in upscaler for the rest of the session. Frame generation has one depth and motion slot per frame in flight.
