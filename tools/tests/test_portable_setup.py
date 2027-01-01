@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "tools/ci"))
 sys.path.insert(0, str(ROOT / "tools/analysis"))
 sys.path.insert(0, str(ROOT / "tools/setup"))
 import xc3_setup as setup
-from portable_smoke import fixture, fixture_archive
+from portable_smoke import fixture, fixture_archive, isolated_windows_env
 from stage_portable import Package, check_name
 import nup_extract as nup
 
@@ -41,6 +41,16 @@ class TestPortableSetup(unittest.TestCase):
         second = self.plan()
         self.assertIn(nup.OPTIONAL[1], second["titles"])
         self.assertNotEqual(first["id"], second["id"])
+
+    def test_isolated_windows_path_handles_a_plain_environment_copy(self):
+        for name in ("SystemRoot", "SYSTEMROOT", "windir"):
+            original = {name: "Windows", "Path": "dev-tools", "PyThOnPath": "external", "Vulkan_Sdk": "sdk",
+                        "LIB": "compiler libraries", "TEMP": "scratch"}
+            cleaned = isolated_windows_env(original)
+            self.assertEqual(set(cleaned), {name.upper(), "PATH", "TEMP"})
+            self.assertIn("System32", cleaned["PATH"])
+            self.assertNotIn("dev-tools", cleaned["PATH"])
+            self.assertIn("PyThOnPath", original)
 
     def test_damaged_table_stops_before_extracting(self):
         fixture_archive(self.input)

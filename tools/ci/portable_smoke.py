@@ -86,19 +86,23 @@ def fixture_archive(path, with_data=True, optional=False, compressed=False):
     path.write_bytes((header + toc).ljust(blob, b"\0") + payload)
 
 
+def isolated_windows_env(source):
+    # os.environ is case-insensitive on Windows but its plain dict copy is not.
+    env = {key.upper(): value for key, value in source.items()
+           if not key.upper().startswith(("PYTHON", "ZIG_", "DOTNET_", "XC3_", "NXRT_", "VULKAN_"))
+           and key.upper() not in {"INCLUDE", "LIB", "LIBPATH", "VSINSTALLDIR", "VCINSTALLDIR", "WINDOWSSDKDIR"}}
+    windir = Path(env.get("SYSTEMROOT") or env["WINDIR"])
+    env["PATH"] = os.pathsep.join(map(str, (windir / "System32", windir)))
+    return env
+
+
 def smoke(root):
     root = root.resolve()
     app = root / "app"
     py = app / "tools/python/python.exe"
     setup = app / "engine/xc3_setup.py"
     zig = app / "tools/build/zig/zig.exe"
-    env = os.environ.copy()
-    # No user-installed compiler, Python, Vulkan SDK, .NET or import path may fill a hole.
-    for key in list(env):
-        if key.upper().startswith(("PYTHON", "ZIG_", "DOTNET_", "XC3_", "NXRT_", "VULKAN_")):
-            del env[key]
-    windir = Path(env["SystemRoot"])
-    env["PATH"] = os.pathsep.join(map(str, (windir / "System32", windir)))
+    env = isolated_windows_env(os.environ)
     with tempfile.TemporaryDirectory(prefix="portable test ") as temp:
         test = Path(temp)
         dump = test / "input&测试"
