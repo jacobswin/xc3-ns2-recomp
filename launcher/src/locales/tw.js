@@ -113,6 +113,7 @@ export const tw = {
     "setup.step.shaders": "翻譯著色器",
     "setup.check.decrypted": "exefs/main 已解密",
     "setup.check.version": "支援的版本（{version}）",
+    "setup.err.stopped": "安裝在「{step}」階段停止（結束代碼 {code}）。請在 setup.log 中查看本次安裝的第一則錯誤。",
     "setup.err.noFolder": "尚未選擇目錄。",
     "setup.err.unreadable": "該目錄不存在或無法讀取。",
     "setup.err.noExefs": "找不到 exefs/。請選擇 .nup 解壓目錄或直接選擇 .nup 檔案。",

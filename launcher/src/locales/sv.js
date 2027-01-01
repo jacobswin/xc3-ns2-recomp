@@ -113,6 +113,7 @@ export const sv = {
     "setup.step.shaders": "Konvertera shaders",
     "setup.check.decrypted": "exefs/main är dekrypterad",
     "setup.check.version": "Version som stöds ({version})",
+    "setup.err.stopped": "Installationen avbröts vid ”{step}” (avslutningskod {code}). Kontrollera det första felet i det senaste försöket i setup.log.",
     "setup.err.noFolder": "Ingen mapp vald.",
     "setup.err.unreadable": "Mappen saknas eller kan inte läsas.",
     "setup.err.noExefs": "exefs/ saknas. Välj .nup-filen eller den uppackade mappen.",

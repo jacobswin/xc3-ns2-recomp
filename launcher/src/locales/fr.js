@@ -113,6 +113,7 @@ export const fr = {
     "setup.step.shaders": "Traduire les shaders",
     "setup.check.decrypted": "exefs/main est déchiffré",
     "setup.check.version": "Version prise en charge ({version})",
+    "setup.err.stopped": "Installation arrêtée à l’étape « {step} » (code {code}). Consultez la première erreur de la dernière tentative dans setup.log.",
     "setup.err.noFolder": "Aucun dossier sélectionné.",
     "setup.err.unreadable": "Dossier inexistant ou illisible.",
     "setup.err.noExefs": "exefs/ introuvable. Choisissez le .nup ou son dossier extrait.",

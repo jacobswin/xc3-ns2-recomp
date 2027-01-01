@@ -113,6 +113,7 @@ export const zh = {
     "setup.step.shaders": "翻译着色器",
     "setup.check.decrypted": "exefs/main 已解密",
     "setup.check.version": "支持的版本（{version}）",
+    "setup.err.stopped": "安装在“{step}”阶段停止（退出码 {code}）。请在 setup.log 中查看本次安装的第一条错误。",
     "setup.err.noFolder": "尚未选择目录。",
     "setup.err.unreadable": "该目录不存在或无法读取。",
     "setup.err.noExefs": "找不到 exefs/。请选择 .nup 解压目录或直接选择 .nup 文件。",

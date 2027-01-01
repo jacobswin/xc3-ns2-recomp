@@ -13,10 +13,16 @@ window.__TAURI_INTERNALS__.invoke = async (cmd,args) => {
   const log = (...event) => window.calls.push(event);
   switch(cmd) {
     case 'plugin:app|version': return window.version;
-    case 'get_config': return {lang:"en", dump_dir:"", isolated:true, game_dir:"", repo_dir:"", jobs:0};
+    case 'get_config': return {lang:"en", dump_dir:window.mode==="failed-link"?"imported":"", isolated:true, game_dir:"", repo_dir:"", jobs:0};
     case 'get_overview': return {repo_ok:true, exe:'mock'};
     case 'setup_status':
       log(cmd);
+      if(window.mode==='failed-link') return {
+        package:true, complete:false, jobs:8,
+        progress:{state:'error',message:'Setting up... failed (exit code: 1). The last lines of the log say why; the full log is private.'},
+        steps:[{id:'lift',state:'done'},{id:'link',state:'running'},{id:'shaders',state:'todo'}],
+        log:['--- setup: previous','[01:01:01] STEP: link','[WinError 2] private','--- setup: current',
+             '[01:10:01] STEP: link','OSError: [WinError 1455] private']};
       return {package:true, complete:false, progress:{state:window.running?'running':'idle'}, steps:[], log:[],
               jobs:8, cpu_problem:window.mode==='cpu'?'test error':''};
     case 'pick_folder':
@@ -51,8 +57,21 @@ def test(browser, mode):
     page.route("**/*", route_local)
     page.add_init_script(MOCK + PICKER + f"window.version={json.dumps(VERSION)};window.mode='{mode}';")
     page.goto(ORIGIN)
+    if mode == 'failed-link':
+        page.click('[data-page=setup]')
     button = "#browse" if mode in ("folder", "bad-folder", "cpu") else "#browse-nup"
     page.wait_for_selector(button)
+    if mode == "failed-link":
+        expect(page.locator(".steps li.error")).to_have_text("Link the game")
+        expect(page.locator(".steps .spin")).to_have_count(0)
+        notice = page.locator("#steps-card .banner.danger")
+        expect(notice).to_contain_text("WinError 1455")
+        expect(notice).not_to_contain_text("private")
+        expect(page.locator("#setup-run")).to_be_enabled()
+        assert not errors, errors
+        page.close()
+        print("PASS", mode)
+        return
     page.evaluate("window.calls=[]")
     page.click(button)
     page.wait_for_function("window.calls.some(e=>e[0]==='setup_status')")
@@ -81,6 +100,6 @@ def test(browser, mode):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-        for mode in ("cancel", "bad-file", "bad-folder", "cpu", "folder", "nup"):
+        for mode in ("failed-link", "cancel", "bad-file", "bad-folder", "cpu", "folder", "nup"):
             test(browser, mode)
         browser.close()

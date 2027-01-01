@@ -112,6 +112,7 @@
     "setup.step.shaders": "",
     "setup.check.decrypted": "",
     "setup.check.version": "",
+    "setup.err.stopped": "",
     "setup.err.noFolder": "",
     "setup.err.unreadable": "",
     "setup.err.noExefs": "",

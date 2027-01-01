@@ -113,6 +113,7 @@ export const ja = {
     "setup.step.shaders": "シェーダーを変換",
     "setup.check.decrypted": "exefs/main は復号済み",
     "setup.check.version": "対応バージョン（{version}）",
+    "setup.err.stopped": "「{step}」でセットアップが停止しました（終了コード {code}）。setup.log で今回の最初のエラーを確認してください。",
     "setup.err.noFolder": "フォルダーが選択されていません。",
     "setup.err.unreadable": "フォルダーが存在しないか読み込めません。",
     "setup.err.noExefs": "exefs/ が見つかりません。.nup の展開先または .nup ファイルを選択してください。",

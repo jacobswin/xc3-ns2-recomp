@@ -1,7 +1,7 @@
 import { listen } from '@tauri-apps/api/event';
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
 import { t } from '../i18n.js';
-import { checkText, dumpText, stepTitle, toolText, toolHint } from '../rusttext.js';
+import { setupFailure, checkText, dumpText, stepTitle, toolText, toolHint } from '../rusttext.js';
 
 // one listener for the session; the page being shown sets the handler
 let nupHandler = null;
@@ -78,16 +78,19 @@ function stepsHtml(s) {
       : s.steps.some((x) => x.state === 'done')
         ? t('setup.continueSetup')
         : t('setup.setUp');
-  const stepIcon = (x) => (x.state === 'done' ? 'circle-check' : x.state === 'running' ? 'loader-circle' : 'circle');
+  // status.json can still say running when the child exits before writing its last update.
+  const steps = s.steps.map(x => x.state === 'running' && !running
+    ? { ...x, state: p.state === 'error' ? 'error' : 'todo' } : x);
+  const stepIcon = x => ({done:'circle-check', running:'loader-circle', error:'circle-x'})[x.state] || 'circle';
   return `
     <div class="card" id="steps-card">
       <h2>${icon('hammer')}${esc(t('setup.setUp'))}</h2>
       <div class="stack">
-        <ul class="steps">${s.steps.map((x) => `<li class="${x.state}">${icon(stepIcon(x), x.state === 'running' ? 'spin' : '')}${esc(stepTitle(x))}</li>`).join('')}</ul>
+        <ul class="steps">${steps.map((x) => `<li class="${x.state}">${icon(stepIcon(x), x.state === 'running' ? 'spin' : '')}${esc(stepTitle(x))}</li>`).join('')}</ul>
         ${!running && s.upgrade_needed && p.state !== 'error' ? `<div class="banner warn">${icon('circle-arrow-up')}<div>${esc(s.upgrade_reason ? t('play.upgradeBannerWithReason', { reason: s.upgrade_reason }) : t('play.upgradeBanner'))}</div></div>` : ''}
         ${running ? `<p class="dim">${esc(progressMsg(message))}</p><progress max="100" value="${pct}"></progress>
           <p class="faint">${esc(t('setup.progressDone', { done, total }) + t('setup.pauseHint'))}</p>` : ''}
-        ${p.state === 'error' ? `<div class="banner danger">${icon('circle-x')}<div style="white-space: pre-wrap">${esc(progressMsg(p.message))}</div></div>` : ''}
+        ${p.state === 'error' ? `<div class="banner danger">${icon('circle-x')}<div style="white-space: pre-wrap">${esc(setupFailure(p.message, steps, s.log))}</div></div>` : ''}
         ${p.state === 'cancelled' || p.state === 'done' ? `<p class="dim">${esc(progressMsg(p.message))}</p>` : ''}
         ${!running && !s.complete && !s.upgrade_needed && p.state !== 'error' ? `<p class="faint">${esc(t('setup.firstRunHint', { jobs: s.jobs }))}</p>` : ''}
         <div class="row">

@@ -89,3 +89,21 @@ test('F1 follows the launcher by default and preserves explicit language choices
     zh:'zh-CN', English:'en', 'zh_Hant_HK':'zh-TW', 'pt-BR':'pt', 'de-AT':'de', unknown:'auto'
   })) assert.equal(field.normalize(raw), expected);
 });
+
+test('setup exit reports the failed step and only current, numeric Windows errors', async ctx => {
+  globalThis.document = { documentElement: { classList: { toggle() {} } } };
+  ctx.after(() => { delete globalThis.document; });
+  const {setupFailure} = await import('../src/rusttext.js');
+  const msg = 'Setting up... failed (exit code: 1). The full log is private.';
+  const steps = [{id:'link',state:'error'}];
+  const latest = ['[01:02:03] STEP: link', 'OSError: [WinError 5] private'];
+  for (const {code} of builtins) {
+    await setLang(code);
+    const result = setupFailure(msg, steps, latest);
+    assert.ok(result.includes(t('setup.step.link')));
+    assert.ok(result.includes('WinError 5'));
+    assert.ok(!result.includes('private'));
+    assert.ok(!setupFailure(msg, steps, [...latest, '--- setup: next']).includes('WinError'));
+    assert.equal(setupFailure('custom error', steps, latest), 'custom error');
+  }
+});

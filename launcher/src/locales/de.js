@@ -113,6 +113,7 @@ export const de = {
     "setup.step.shaders": "Shader übersetzen",
     "setup.check.decrypted": "exefs/main ist entschlüsselt",
     "setup.check.version": "Unterstützte Version ({version})",
+    "setup.err.stopped": "Installation bei „{step}“ gestoppt (Exitcode {code}). Prüfen Sie den ersten Fehler des letzten Versuchs in setup.log.",
     "setup.err.noFolder": "Kein Ordner gewählt.",
     "setup.err.unreadable": "Ordner fehlt oder ist nicht lesbar.",
     "setup.err.noExefs": "exefs/ fehlt. Wähle die .nup-Datei oder den entpackten Ordner.",

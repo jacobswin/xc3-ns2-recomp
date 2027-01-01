@@ -74,3 +74,18 @@ export function fileDetail(d) {
   }
   return s;
 }
+
+// Replace only the generic child-exit wrapper. Keep explicit messages from the engine.
+// Never copy log lines, paths or generated source into the failure banner.
+export function setupFailure(message, steps, log = []) {
+  const exit = /^Setting up\.\.\. failed \(exit (?:code|status): (-?\d+)\)\./.exec(message);
+  const step = steps.find(x => x.state === 'error');
+  if (!exit || !step) return dumpText(message);
+  const summary = t('setup.err.stopped', {step:stepTitle(step), code:exit[1]});
+  const start = log.findLastIndex(line => line.startsWith('--- setup:'));
+  const current = log.slice(start + 1);
+  const marker = current.findLastIndex(line => /^\[\d\d:\d\d:\d\d\]\s+STEP: \w+$/.test(line));
+  if (marker < 0 || !current[marker].endsWith('STEP: ' + step.id)) return summary;
+  const code = current.slice(marker + 1).join('\n').match(/\[WinError (\d{1,6})\]/);
+  return code ? summary + '\nWinError ' + code[1] : summary;
+}

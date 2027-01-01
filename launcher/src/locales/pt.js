@@ -113,6 +113,7 @@ export const pt = {
     "setup.step.shaders": "Converter shaders",
     "setup.check.decrypted": "exefs/main descriptografado",
     "setup.check.version": "Versão compatível ({version})",
+    "setup.err.stopped": "A instalação parou em “{step}” (código de saída {code}). Veja o primeiro erro da última tentativa em setup.log.",
     "setup.err.noFolder": "Nenhuma pasta selecionada.",
     "setup.err.unreadable": "A pasta não existe ou não pode ser lida.",
     "setup.err.noExefs": "exefs/ não encontrado. Escolha o .nup ou a pasta extraída.",

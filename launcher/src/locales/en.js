@@ -176,6 +176,7 @@ export const en = {
     'setup.step.shaders': 'Translate the shaders',
     'setup.check.decrypted': 'exefs/main is decrypted',
     'setup.check.version': 'supported version ({version})',
+    "setup.err.stopped": "Setup stopped at “{step}” (exit code {code}). Check the first error in the latest run in setup.log.",
     'setup.err.noFolder': 'No folder chosen yet.',
     'setup.err.unreadable': 'That folder does not exist or cannot be read.',
     'setup.err.noExefs': 'This folder has no exefs/ folder. Pick the folder your .nup was unpacked into (it holds exefs/, romfs/ and dlc/), or use the .nup button.',
