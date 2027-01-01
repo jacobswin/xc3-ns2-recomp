@@ -1,6 +1,5 @@
 # These groups run separately with diagnostics on Windows CI. Promote a group to mandatory by removing it here.
 # svc_am, svc_common and svc_settings passed on Windows run 52877785287 and are mandatory again.
-svc_misc
 gfx_overlay
 gfx_pacing
 gfx_present

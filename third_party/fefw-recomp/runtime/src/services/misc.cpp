@@ -424,8 +424,11 @@ static int aoc_index_of_id(uint64_t id) {
     return -1;
 }
 
-// No add-on pack of Xenoblade Chronicles: Definitive Edition is refused: every index the guest lists is mounted.
-static bool aoc_is_incompatible_pack(uint64_t, uint32_t) { return false; }
+// This legacy profile's v3.0.0 upgrade conflicts with the v3.0.1 guest. The same list
+// index can designate unrelated content in other titles, including XC3.
+static constexpr bool aoc_is_incompatible_pack(uint64_t program_id, uint32_t index) {
+    return program_id == 0x0100FF500E34A000ull && index == 98;
+}
 
 // The add-on contents the player supplied: one index per line in <[aoc] dir>/indices.txt, reported only when its folder is on disk.
 // The guest mounts every entry the list names and aborts when one cannot be opened (HANDOVER 86.21), so a console that has 1 of the

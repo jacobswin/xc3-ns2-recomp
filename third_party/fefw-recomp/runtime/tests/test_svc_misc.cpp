@@ -7,6 +7,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <span>
 #include <thread>
@@ -155,6 +156,47 @@ NXTEST(misc_aoc_skips_incompatible_v300_upgrade_pack_98) {
     CHECK_EQ(listed[0], 1u);
     CHECK_EQ(listed[1], 99u);
 
+    std::filesystem::remove_all(dir, ec);
+    config_clear();
+    services::profile_reload();
+}
+
+NXTEST(misc_aoc_explicit_list_filters_only_the_legacy_upgrade) {
+    nxsvc::Env env;
+    config_clear();
+    const auto dir = std::filesystem::temp_directory_path() /
+                     ("nxrt_aoc_scope_" + std::to_string(GetCurrentProcessId()));
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    for (const char* prefix : {"0100ff500e34b", "010074f013263"}) {
+        for (const char* suffix : {"001", "062", "063"}) {
+            REQUIRE(std::filesystem::create_directories(dir / (std::string(prefix) + suffix) / "romfs", ec));
+        }
+    }
+    {
+        std::ofstream indices(dir / "indices.txt");
+        indices << "1\\n98\\n99\\n";
+        REQUIRE(indices.good());
+    }
+    config_set("aoc", "dir", dir.string().c_str());
+    config_set("aoc", "list", "1");
+    // Reuse one directory and one session to exercise invalidation when only the program id changes.
+    nxsvc::Session s = nxsvc::connect("aoc:u");
+    REQUIRE(s.valid());
+    for (const bool legacy : {true, false, true}) {
+        config_set("process", "program_id", legacy ? "0x0100FF500E34A000" : "0x010074F013262000");
+        services::profile_reload();
+        nxsvc::Reply count = s.call(2, nxsvc::Args().with_pid());
+        REQUIRE(count.ok());
+        CHECK_EQ(count.get<int32_t>(0), legacy ? 2 : 3);
+        uint32_t listed[4]{};
+        nxsvc::Reply list = s.call(3, nxsvc::Args().u32(0).buf_b(listed, sizeof listed));
+        REQUIRE(list.ok());
+        CHECK_EQ(list.get<int32_t>(0), legacy ? 2 : 3);
+        CHECK_EQ(listed[0], 1u);
+        CHECK_EQ(listed[1], legacy ? 99u : 98u);
+        if (!legacy) CHECK_EQ(listed[2], 99u);
+    }
     std::filesystem::remove_all(dir, ec);
     config_clear();
     services::profile_reload();
