@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Play mode settings menu: two-pane card-row UI (left option cards, right live description & status),
-// eight languages, with XC3 Aegis Deep Ocean + Emerald / Gold styling.
+// eight languages, with a graphite panel and blue focus controls.
 //
 // Two-pane card-row interaction & layout adapted from totk-pc-recomp (runtime/ui/option_rows.cpp & menu.cpp,
 // MIT License, https://github.com/valentderah/totk-pc-recomp) and SavageWindRecomp (MIT License).
@@ -44,21 +44,21 @@ namespace {
 
 namespace hid = nxrt::hid;
 
-// ---- XC3 Aegis palette --------------------------------------------------------------------------------------------------------------
-const ImVec4 kGold(0.94f, 0.78f, 0.36f, 1.0f);
-const ImVec4 kEmerald(0.28f, 0.86f, 0.76f, 1.0f);
-const ImVec4 kOrange(0.95f, 0.64f, 0.28f, 1.0f);
-const ImVec4 kDimText(0.60f, 0.68f, 0.76f, 1.0f);
-const ImVec4 kPressed(0.18f, 0.56f, 0.46f, 1.0f);
-const ImVec4 kReleased(0.14f, 0.20f, 0.28f, 1.0f);
+// The F1 palette is local to this window. Color is paired with labels for status and focus.
+const ImVec4 kAccent(0.62f, 0.81f, 1.0f, 1.0f);
+const ImVec4 kEmerald(0.46f, 0.91f, 0.70f, 1.0f);
+const ImVec4 kOrange(1.0f, 0.76f, 0.44f, 1.0f);
+const ImVec4 kDimText(0.73f, 0.77f, 0.83f, 1.0f);
+const ImVec4 kPressed(0.14f, 0.42f, 0.86f, 1.0f);
+const ImVec4 kReleased(0.21f, 0.24f, 0.30f, 1.0f);
 
-const ImU32 kColGold = IM_COL32(240, 198, 92, 255);
-const ImU32 kColGoldLine = IM_COL32(240, 198, 92, 115);
-const ImU32 kColEmerald = IM_COL32(72, 220, 194, 255);
-const ImU32 kColOrange = IM_COL32(242, 168, 78, 255);
-const ImU32 kColWhite = IM_COL32(242, 246, 250, 255);
-const ImU32 kColDim = IM_COL32(150, 170, 190, 255);
-const ImU32 kColGrey = IM_COL32(105, 120, 136, 255);
+const ImU32 kColAccent = IM_COL32(140, 197, 255, 255);
+const ImU32 kColDivider = IM_COL32(230, 239, 255, 36);
+const ImU32 kColEmerald = IM_COL32(117, 232, 179, 255);
+const ImU32 kColOrange = IM_COL32(255, 194, 112, 255);
+const ImU32 kColWhite = IM_COL32(247, 249, 252, 255);
+const ImU32 kColDim = IM_COL32(190, 201, 219, 255);
+const ImU32 kColGrey = IM_COL32(136, 147, 166, 255);
 
 // ---- Language state -----------------------------------------------------------------------------------------------------------------
 menu::Language g_language = menu::Language::English;
@@ -627,7 +627,7 @@ void pane_end(const LiveStatus& live) {
     avail.y = std::max(px(120.0f), avail.y - g_pane.bottom_reserve);
     const float gap = px(22.0f);
     ImGui::GetWindowDrawList()->AddLine(ImVec2(p.x + gap * 0.5f, p.y + px(4.0f)),
-                                        ImVec2(p.x + gap * 0.5f, p.y + avail.y - px(4.0f)), kColGoldLine, 1.0f);
+                                        ImVec2(p.x + gap * 0.5f, p.y + avail.y - px(4.0f)), kColDivider, 1.0f);
 
     ImGui::SetCursorScreenPos(ImVec2(p.x + gap, p.y));
     ImGui::BeginChild("##desc_pane", ImVec2(0.0f, avail.y), 0, ImGuiWindowFlags_NoNav);
@@ -639,13 +639,13 @@ void pane_end(const LiveStatus& live) {
         const ImVec2 cp = ImGui::GetCursorScreenPos();
         const float cw = ImGui::GetContentRegionAvail().x;
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        dl->AddRectFilled(cp, ImVec2(cp.x + cw, cp.y + desc_h), IM_COL32(8, 16, 28, 150), px(10.0f));
-        dl->AddRect(cp, ImVec2(cp.x + cw, cp.y + desc_h), IM_COL32(60, 125, 145, 95), px(10.0f), 0, 1.0f);
+        dl->AddRectFilled(cp, ImVec2(cp.x + cw, cp.y + desc_h), IM_COL32(237, 244, 255, 15), px(16.0f));
+        dl->AddRect(cp, ImVec2(cp.x + cw, cp.y + desc_h), kColDivider, px(16.0f), 0, 1.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(14.0f), px(12.0f)));
         ImGui::BeginChild("##desc_inner", ImVec2(cw, desc_h), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNav);
         ImGui::PopStyleVar();
         if (g_pane.shown.valid) {
-            ImGui::PushStyleColor(ImGuiCol_Text, kGold);
+            ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
             ImGui::TextWrapped("%s", g_pane.shown.title.c_str());
             ImGui::PopStyleColor();
             if (g_pane.shown.restart) {
@@ -675,8 +675,8 @@ void pane_end(const LiveStatus& live) {
         const float cw = ImGui::GetContentRegionAvail().x;
         const float ch = std::max(px(110.0f), ImGui::GetContentRegionAvail().y);
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        dl->AddRectFilled(cp, ImVec2(cp.x + cw, cp.y + ch), IM_COL32(8, 16, 28, 165), px(10.0f));
-        dl->AddRect(cp, ImVec2(cp.x + cw, cp.y + ch), IM_COL32(72, 220, 194, 80), px(10.0f), 0, 1.0f);
+        dl->AddRectFilled(cp, ImVec2(cp.x + cw, cp.y + ch), IM_COL32(77, 135, 232, 28), px(16.0f));
+        dl->AddRect(cp, ImVec2(cp.x + cw, cp.y + ch), kColDivider, px(16.0f), 0, 1.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(14.0f), px(10.0f)));
         ImGui::BeginChild("##status_inner", ImVec2(cw, ch), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNav);
         ImGui::PopStyleVar();
@@ -728,13 +728,13 @@ void pane_end(const LiveStatus& live) {
 void card_group(const char* zh, const char* en) {
     ImGui::Spacing();
     const char* title = tr(zh, en);
-    ImGui::PushStyleColor(ImGuiCol_Text, kGold);
+    ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
     ImGui::TextUnformatted(title);
     ImGui::PopStyleColor();
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const float w = ImGui::GetContentRegionAvail().x;
     ImGui::GetWindowDrawList()->AddLine(ImVec2(p.x, p.y - px(2.0f)), ImVec2(p.x + w, p.y - px(2.0f)),
-                                        IM_COL32(240, 198, 92, 90), 1.0f);
+                                        kColDivider, 1.0f);
     ImGui::Dummy(ImVec2(0.0f, px(2.0f)));
 }
 
@@ -803,16 +803,20 @@ int draw_card_raw(const char* id, const char* label, const char* value, const ch
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImFont* font = ImGui::GetFont();
-    const float r = px(9.0f);
+    const float r = px(12.0f);
     const float pad = px(15.0f);
     const bool hi = hov || foc;
 
-    const ImU32 bg = disabled ? IM_COL32(10, 16, 26, 95)
-                              : hi ? IM_COL32(28, 78, 92, 130) : IM_COL32(10, 20, 34, 155);
-    const ImU32 brd = disabled ? IM_COL32(80, 95, 110, 45)
-                               : hi ? kColGold : IM_COL32(72, 145, 168, 70);
-    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), bg, r);
-    dl->AddRect(p, ImVec2(p.x + w, p.y + h), brd, r, 0, hi ? 1.8f : 1.0f);
+    const ImU32 bg = disabled ? IM_COL32(236, 242, 255, 6)
+                    : foc ? IM_COL32(30, 112, 229, 96)
+                    : hov ? IM_COL32(120, 175, 255, 46) : IM_COL32(230, 239, 255, 15);
+    const ImVec2 end(p.x + w, p.y + h);
+    dl->AddRectFilled(p, end, bg, r);
+    if (hi && !disabled) {
+        dl->AddRect(p, end, foc ? kColAccent : kColDivider, r, 0, foc ? px(1.8f) : 1.0f);
+        if (foc) dl->AddRectFilled(ImVec2(p.x + px(5), p.y + h * 0.28f),
+                                   ImVec2(p.x + px(8), p.y + h * 0.72f), kColAccent, px(2));
+    }
 
     // Optional progress bar along bottom inside card (for sliders)
     if (progress >= 0.0f) {
@@ -823,7 +827,7 @@ int draw_card_raw(const char* id, const char* label, const char* value, const ch
         dl->AddRectFilled(ImVec2(bx0, by), ImVec2(bx1, by + px(2.5f)), IM_COL32(255, 255, 255, 28), px(2.0f));
         if (t > 0.001f)
             dl->AddRectFilled(ImVec2(bx0, by), ImVec2(bx0 + (bx1 - bx0) * t, by + px(2.5f)),
-                              hi ? kColGold : kColEmerald, px(2.0f));
+                              hi ? kColAccent : IM_COL32(88, 159, 254, 255), px(2.0f));
     }
 
     const float ty = p.y + ((restart || live) ? fs * 0.28f : (h - fs) * 0.5f);
@@ -852,7 +856,7 @@ int draw_card_raw(const char* id, const char* label, const char* value, const ch
         const float val_w = ImGui::CalcTextSize(value).x;
         const float rx = right - aw;
         const float lx = rx - agap - val_w - agap - aw;
-        const ImU32 ac = disabled ? kColGrey : hi ? kColGold : IM_COL32(150, 185, 200, 220);
+        const ImU32 ac = disabled ? kColGrey : hi ? kColAccent : kColDim;
         dl->AddTriangleFilled(ImVec2(lx, cy), ImVec2(lx + aw, cy - aw * 0.8f), ImVec2(lx + aw, cy + aw * 0.8f), ac);
         dl->AddTriangleFilled(ImVec2(rx + aw, cy), ImVec2(rx, cy - aw * 0.8f), ImVec2(rx, cy + aw * 0.8f), ac);
         if (clicked && !disabled) {
@@ -1210,7 +1214,7 @@ void tab_graphics(const LiveStatus& live, Page& p, float bottom_h) {
         }
         // A hint, not a gate: native 4K plus the capture's copies is what runs out of video memory first on small cards.
         if (g3d.res_preset == 0 && render_output_height() >= 2160 && nvn::mirror_device_vram() < (10ull << 30)) {
-            ImGui::PushStyleColor(ImGuiCol_Text, kGold);
+            ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
             ImGui::TextWrapped("%s", tr("注意：这台显卡的显存不到 10 GB，4K 会与 mirror capture 的拷贝（约 2–3.5 GiB）叠加，"
                                         "附加内容场景最容易撑不住；较低的档位更稳。",
                                         "This card has under 10 GB of video memory: a 4K scene stacks with the mirror capture's copies "
@@ -1221,7 +1225,7 @@ void tab_graphics(const LiveStatus& live, Page& p, float bottom_h) {
             // DLSS runs through Streamline, which has to be loaded before the Vulkan device: switching to it live works only when the
             // game started with it (or with auto and the DLLs there); otherwise the choice is saved and applies at the next start.
             if (!extras::temporal_dlss_started()) {
-                ImGui::PushStyleColor(ImGuiCol_Text, kGold);
+                ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
                 ImGui::TextWrapped("%s", extras::temporal_dlss_available()
                                              ? tr("DLSS 需要在启动时加载：已保存，重启游戏后生效。", "DLSS loads at start-up: saved, it applies after a restart.")
                                              : tr("找不到 DLSS 文件：可在启动器的「设置 → 超分」中从 NVIDIA 下载。", "The DLSS files are missing: the launcher downloads them from NVIDIA (Settings, under Upscaler)."));
@@ -1565,12 +1569,12 @@ void tab_controls(UiHost& host, const LiveStatus& live, Page& p, float bottom_h)
         const auto pos = ImGui::GetCursorScreenPos();
         auto point = [&](float x, float y) { return ImVec2(pos.x + px(x), pos.y + px(y)); };
         auto* dl = ImGui::GetWindowDrawList();
-        dl->AddRectFilled(point(0,4), point(154,69), IM_COL32(32,55,68,255), px(26));
+        dl->AddRectFilled(point(0,4), point(154,69), IM_COL32(53,62,79,255), px(26));
         dl->AddCircleFilled(point(28,ps?50:26),px(10),IM_COL32(12,22,30,255));
         dl->AddCircleFilled(point(92,50),px(10),IM_COL32(12,22,30,255));
         dl->AddText(point(22,ps?10:39),IM_COL32_WHITE,"+");
         if (ps) dl->AddRect(point(52,10),point(95,32),IM_COL32_WHITE,px(4));
-        const auto ink = IM_COL32(129,238,213,255);
+        const auto ink = kColAccent;
         if (ps) {
             dl->AddCircle(point(139,32),px(5),ink);
             dl->AddRect(point(103,27),point(113,37),ink);
@@ -2045,11 +2049,13 @@ void draw_category_tabs(Page& p) {
     constexpr int kTabCount = static_cast<int>(sizeof kTabs / sizeof kTabs[0]);
 
     const float total_w = ImGui::GetContentRegionAvail().x;
-    const float gap = px(8.0f);
+    const float gap = px(4.0f);
     const float btn_w = (total_w - gap * (kTabCount - 1)) / static_cast<float>(kTabCount);
     const float btn_h = px(38.0f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
+    const ImVec2 rail = ImGui::GetCursorScreenPos();
+    dl->AddRectFilled(rail, ImVec2(rail.x + total_w, rail.y + btn_h), IM_COL32(0, 0, 0, 62), btn_h * 0.5f);
     for (int i = 0; i < kTabCount; ++i) {
         if (i > 0) ImGui::SameLine(0.0f, gap);
         const bool sel = (p.active_tab == i);
@@ -2064,20 +2070,21 @@ void draw_category_tabs(Page& p) {
             g_pane.shown.valid = false;
             g_pane.focus_first = true;
         }
-        const ImU32 bg = sel ? IM_COL32(28, 86, 102, 235)
-                             : (hov || foc) ? IM_COL32(24, 64, 82, 195) : IM_COL32(12, 24, 40, 175);
-        dl->AddRectFilled(pos, ImVec2(pos.x + btn_w, pos.y + btn_h), bg, px(8.0f));
-        if (sel) {
-            dl->AddRect(pos, ImVec2(pos.x + btn_w, pos.y + btn_h), kColGold, px(8.0f), 0, 1.5f);
-            dl->AddRectFilled(ImVec2(pos.x + px(14.0f), pos.y + btn_h - px(3.0f)),
-                              ImVec2(pos.x + btn_w - px(14.0f), pos.y + btn_h), kColGold, px(2.0f));
-        } else {
-            dl->AddRect(pos, ImVec2(pos.x + btn_w, pos.y + btn_h), IM_COL32(65, 130, 150, 65), px(8.0f), 0, 1.0f);
+        const float inset = px(3);
+        const ImVec2 a(pos.x + inset, pos.y + inset);
+        const ImVec2 b(pos.x + btn_w - inset, pos.y + btn_h - inset);
+        if (sel || hov || foc) {
+            dl->AddRectFilled(a, b, sel ? kColWhite : IM_COL32(215, 232, 255, 32), btn_h * 0.5f);
+            if (foc) dl->AddRect(a, b, kColAccent, btn_h * 0.5f, 0, px(2));
         }
         const char* lbl = tr(kTabs[i].zh, kTabs[i].en);
-        const ImVec2 ts = ImGui::CalcTextSize(lbl);
-        dl->AddText(ImVec2(pos.x + (btn_w - ts.x) * 0.5f, pos.y + (btn_h - ts.y) * 0.5f),
-                    sel ? kColGold : kColWhite, lbl);
+        // Wide translations must fit inside their own segment, including at high DPI.
+        const float label_w = std::max(1.0f, ImGui::CalcTextSize(lbl).x);
+        const float size = ImGui::GetFontSize() * std::clamp((btn_w - px(16)) / label_w, 0.65f, 1.0f);
+        const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, lbl);
+        const ImVec4 clip(a.x, a.y, b.x, b.y);
+        dl->AddText(ImGui::GetFont(), size, ImVec2(pos.x + (btn_w - ts.x) * 0.5f, pos.y + (btn_h - ts.y) * 0.5f),
+                    sel ? IM_COL32(21, 33, 55, 255) : kColWhite, lbl, nullptr, 0.0f, &clip);
     }
 
     // L1 / R1 gamepad shoulder buttons switch tabs cleanly
@@ -2138,8 +2145,8 @@ void draw_settings_page(UiHost& host) {
 
     const bool was_dirty = p.dirty;
     if (was_dirty) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.14f, 0.50f, 0.46f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.18f, 0.64f, 0.58f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.06f, 0.37f, 0.85f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.14f, 0.45f, 0.95f, 1.0f));
     }
     if (ImGui::Button(tr("应用并保存", "Apply & Save"), ImVec2(px(138.0f), px(34.0f))) ||
         (!host.capturing() && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup) && ImGui::IsKeyPressed(ImGuiKey_GamepadR2, false)))
@@ -2170,7 +2177,7 @@ void draw_settings_page(UiHost& host) {
     ImGui::SameLine(0.0f, px(16.0f));
     if (host.capturing()) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kGold, "%s", tr("请按下要绑定的按键，按 Esc 取消...", "Press a key to bind, Esc to cancel..."));
+        ImGui::TextColored(kAccent, "%s", tr("请按下要绑定的按键，按 Esc 取消...", "Press a key to bind, Esc to cancel..."));
     } else if (p.dirty) {
         ImGui::AlignTextToFramePadding();
         ImGui::TextColored(kOrange, "%s", tr("● 有未保存的修改（点「应用并保存」保存）", "● Unsaved changes (click Apply & Save)"));
@@ -2212,7 +2219,7 @@ void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
 
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
     if (extras::hdr_pattern().kind == extras::HdrPattern::None)   // a test pattern is shown undimmed
-        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), disp, IM_COL32(3, 8, 16, 155));
+        ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), disp, IM_COL32(5, 9, 18, 138));
 
     const float em = ImGui::GetFontSize();
     const float w = std::min(disp.x - 2.5f * em, std::max(54.0f * em, disp.x * 0.74f));
@@ -2223,21 +2230,51 @@ void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
 
     constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
                                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+    // Do not leak this style into the performance HUD, debugging tools or other overlay windows.
+    int colors = 0;
+    auto color = [&](ImGuiCol slot, ImU32 value) { ImGui::PushStyleColor(slot, value); ++colors; };
+    color(ImGuiCol_WindowBg, IM_COL32(22, 26, 35, 244));
+    color(ImGuiCol_PopupBg, IM_COL32(34, 39, 52, 252));
+    color(ImGuiCol_Border, IM_COL32(230, 241, 255, 49));
+    color(ImGuiCol_Separator, kColDivider);
+    color(ImGuiCol_Text, kColWhite);
+    color(ImGuiCol_TextDisabled, kColGrey);
+    color(ImGuiCol_CheckMark, kColAccent);
+    color(ImGuiCol_Button, IM_COL32(244, 248, 255, 24));
+    color(ImGuiCol_ButtonHovered, IM_COL32(143, 187, 252, 64));
+    color(ImGuiCol_ButtonActive, IM_COL32(46, 111, 218, 212));
+    color(ImGuiCol_Header, IM_COL32(77, 141, 240, 82));
+    color(ImGuiCol_HeaderHovered, IM_COL32(131, 183, 255, 80));
+    color(ImGuiCol_HeaderActive, IM_COL32(48, 112, 212, 220));
+    color(ImGuiCol_FrameBg, IM_COL32(239, 245, 255, 22));
+    color(ImGuiCol_FrameBgHovered, IM_COL32(143, 187, 252, 56));
+    color(ImGuiCol_FrameBgActive, IM_COL32(60, 132, 248, 152));
+    color(ImGuiCol_ScrollbarBg, IM_COL32(0, 0, 0, 0));
+    color(ImGuiCol_ScrollbarGrab, IM_COL32(198, 215, 244, 64));
+    color(ImGuiCol_ScrollbarGrabHovered, kColDim);
+    color(ImGuiCol_ScrollbarGrabActive, kColAccent);
+    color(ImGuiCol_NavCursor, kColAccent);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, px(24));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, px(16));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, px(14));
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, px(9));
     if (ImGui::Begin("##xc3_settings_modal", nullptr, kFlags)) {
-        // Custom sleek top header bar
-        ImGui::PushStyleColor(ImGuiCol_Text, kGold);
-        ImGui::AlignTextToFramePadding();
-        {
-            // the running game's own name, not a fixed title
-            ImGui::Text("%s  ·  %s", nxrt::game::info().title, tr("系统设置", "Settings"));
-        }
-        ImGui::PopStyleColor();
-
-        const float close_w = std::max(px(92.0f), ImGui::CalcTextSize(tr("关闭 (F1)", "Close (F1)")).x + 2 * ImGui::GetStyle().FramePadding.x);
+        const float pad_x = 2 * ImGui::GetStyle().FramePadding.x;
+        const float close_w = std::max(px(92.0f), ImGui::CalcTextSize(tr("关闭 (F1)", "Close (F1)")).x + pad_x);
         const float lang_w = px(96.0f);
-        const float quit_w = px(104.0f);
+        const float quit_w = std::max(px(104.0f), ImGui::CalcTextSize(tr("退出游戏", "Quit game")).x + pad_x);
         const float right_x = ImGui::GetWindowContentRegionMax().x;
-        ImGui::SameLine(std::max(px(260.0f), right_x - close_w - lang_w - quit_w - px(18.0f)));
+        const float actions_x = right_x - close_w - lang_w - quit_w - 2 * ImGui::GetStyle().ItemSpacing.x;
+        const char* title = tr("系统设置", "Settings");
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(title);
+        const char* game_name = nxrt::game::info().title;
+        if (game_name && ImGui::GetCursorPosX() + ImGui::CalcTextSize(title).x +
+                ImGui::CalcTextSize(game_name).x + px(32) < actions_x) {
+            ImGui::SameLine();
+            ImGui::TextColored(kDimText, "%s", game_name);
+        }
+        ImGui::SameLine(std::max(px(130.0f), actions_x));
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.46f, 0.14f, 0.16f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.62f, 0.20f, 0.22f, 1.0f));
         if (ImGui::Button(tr("退出游戏", "Quit game"), ImVec2(quit_w, 0.0f))) ImGui::OpenPopup("##quit_confirm");
@@ -2296,6 +2333,8 @@ void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
         draw_settings_page(host);
     }
     ImGui::End();
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor(colors);
 }
 
 }  // namespace nxrt::play
