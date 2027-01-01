@@ -10,6 +10,7 @@ XC3 · Windows 11 x64 隔离测试包
 这是开发测试包。包含启动器、通用运行库、FFmpeg 和本机工具链。无需自行安装开发工具或手动编译。
 本包没有游戏、密钥、转译后的程序或游戏缓存，也不会解密文件。请勿上传游戏内容、存档、缓存、生成的代码或完整日志。
 仅在本机查阅 setup.log、setup\setup.log、setup\status.json、setup\prefill.log 和 work\logs。
+如需诊断，在测试目录用 PowerShell 7 运行 pwsh -NoProfile -File .\Get-XC3Evidence.ps1，只显示本机摘要。
 版本和源码见 SOURCE.txt，许可及依赖来源见 licenses。SHA256SUMS 记录初始文件，不含运行后生成的数据。
 
 Windows x64 validation build · Extract the whole ZIP to a fresh, writable local folder. Keep xc3-isolated.flag.

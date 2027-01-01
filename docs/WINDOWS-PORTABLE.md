@@ -20,6 +20,7 @@ Actions run are for CI. Players need only the complete ZIP.
 5. For local diagnosis, PowerShell 7 can read the status from inside the test directory.
 
 ```powershell
+pwsh -NoProfile -File .\Get-XC3Evidence.ps1
 Get-Content -LiteralPath .\setup\status.json -Raw | ConvertFrom-Json | Select-Object -ExpandProperty steps
 Get-Content -LiteralPath .\setup.log -Tail 30
 ```

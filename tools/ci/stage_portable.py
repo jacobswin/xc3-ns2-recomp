@@ -153,6 +153,7 @@ class Package:
             "The package contains no game, game executable, game-generated shader cache or keys.\n"
         ).encode())
         self.copy("README.txt", ROOT / "tools/ci/portable-readme.txt")
+        self.copy("Get-XC3Evidence.ps1", ROOT / "tools/run/Get-XC3Evidence.ps1")
         self.copy("RELEASE-NOTES.md", ROOT / "docs/RELEASE-NOTES.md")
         self.copy("fonts/SourceHanSansSC-Regular.otf", ROOT / "third_party/fefw-recomp/runtime/assets/fonts/SourceHanSansSC-Regular.otf")
         dll = ROOT / "build/p0-dll"
@@ -205,7 +206,8 @@ def build():
         print(f"Reopened, verified and extracted {len(package.hashes)} files", flush=True)
         tree = Path(temp) / folder
         run("pwsh", "-NoProfile", "-File", ROOT / "tools/build/verify-package.ps1", "-Mode", "portable", "-Path", tree)
-        run(sys.executable, "tools/ci/portable_smoke.py", tree)
+        run("pwsh", "-NoProfile", "-File", tree / "Get-XC3Evidence.ps1")
+        run(sys.executable, "-X", "utf8", "tools/ci/portable_smoke.py", tree)
     print(f"PASS: {path.name} {path.stat().st_size} bytes SHA256 {digest(path)}", flush=True)
     # The cloud verification workspace can ingest only 32 MiB per transfer.
     # Keep a single complete, player-facing ZIP plus short-lived, byte-exact verification parts.
