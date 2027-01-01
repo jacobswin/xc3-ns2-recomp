@@ -196,10 +196,10 @@ export async function render(el, ctx) {
         <div class="card">
           <h2>${icon('folder-search')}${esc(t('setup.yourDump'))}</h2>
           <div class="stack">
-            <div class="row">
+            <div class="row picker-row">
               <input type="text" id="path" ${busy ? 'disabled' : ''} spellcheck="false" placeholder="${esc(t('setup.pathPlaceholder'))}" value="${esc(path)}" />
               <button class="btn" id="browse" ${busy ? 'disabled' : ''}>${icon('folder-open')}${esc(t('common.browse'))}</button>
-              <button class="btn" id="browse-nup" ${busy ? 'disabled' : ''}>${icon('file-archive')}${esc(t('setup.nup'))}</button>
+              <button class="btn primary" id="browse-nup" ${busy ? 'disabled' : ''}>${icon('file-archive')}${esc(t('setup.nup'))}</button>
             </div>
             ${nupBusy ? `<p class="dim" id="nup-msg">${esc(nupMsg(nupProgress))}</p><progress max="100" value="${nupPct(nupProgress)}"></progress>` : ''}
             <p class="faint">${esc(t('setup.nupHint'))}</p>
@@ -212,7 +212,7 @@ export async function render(el, ctx) {
         ${report && report.candidates.length ? `<div class="stack">${report.candidates.map((c) => candidateHtml(c, report.chosen)).join('')}</div>` : ''}
         ${report && report.dlc && report.dlc.length ? `<div class="banner info">${icon('package')}<div>${esc(t('setup.dlcFound', { list: report.dlc.join(', ') }))}</div></div>` : ''}
 
-        <div class="row">
+        <div class="row" ${!ok || saved === path ? 'hidden' : ''}>
           <button class="btn ${ok && saved !== path ? 'primary' : ''}" id="use" ${ok && !busy && path !== saved ? '' : 'disabled'}>${icon('circle-check')}${esc(t('setup.useFiles'))}</button>
         </div>
 

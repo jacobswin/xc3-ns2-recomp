@@ -212,8 +212,9 @@ export async function render(el, ctx) {
 
   const fieldHtml = (f) => cfg.isolated && ['game_dir', 'repo_dir'].includes(f.id) ? '' : `
     <div class="field">
-      <label class="name">${esc(t(f.label))}${f.hint ? `<span class="hint">${esc(t(f.hint))}</span>` : ''}${(f.statuses || (f.status ? [f.status] : [])).map((k) => `<span class="hint" data-status="${k}">${esc(t('settings.files.checking'))}</span>`).join('')}</label>
+      <div class="name">${esc(t(f.label))}${f.hint ? `<span class="hint">${esc(t(f.hint))}</span>` : ''}</div>
       <div class="control">${CONTROL[f.type](f, model[f.id])}</div>
+      ${(f.statuses || (f.status ? [f.status] : [])).map((k) => `<div class="file-state"><span class="hint" data-status="${k}">${esc(t('settings.files.checking'))}</span></div>`).join('')}
     </div>`;
 
   const barText = (n) => (n ? (n > 1 ? t('common.unsavedMany', { count: n }) : t('common.unsavedOne')) : t('common.noChanges'));

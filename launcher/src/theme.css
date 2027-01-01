@@ -1,47 +1,33 @@
-/*
- * Theme tokens. Every colour, font, radius, spacing step, shadow and motion value the launcher uses
- * is defined here and nowhere else. layout.css and components.css only reference var(--...).
- * To re-theme, edit this file (or add a [data-theme="name"] block and set it on <html>).
- *
- * The local wallpaper overrides --art only after a successful save or decode.
- */
-
+/* A frosted sidebar, neutral controls and one active colour. Artwork always stays local. */
 :root {
   color-scheme: light;
-
-  /* surfaces: sky blue, with the cards a shade lighter so they lift off the page */
-  --color-bg: #bfe3f7;
-  --color-surface: #d9eefb;
-  --color-surface-raised: #eef8fe;
-  --color-surface-sunken: #a5d3ec;
-  --color-border: #8ec4e2;
-  --color-border-strong: #6aa6c9;
-
-  /* text: deep navy ink, which is what reads on a light blue page */
-  --color-text: #0c2b40;
-  --color-text-dim: #3d6480;
-  --color-text-faint: #6b8fa8;
-
-  /* brand and state: cherry red, the colour the app icon sets its monogram in */
-  --color-accent: #d0244c;
-  --color-accent-strong: #b01b3f;
-  --color-on-accent: #fff5f7;
-  --color-ok: #1a7f6b;
-  --color-warn: #a35c06;
-  --color-danger: #c0273c;
-  --color-focus: #1667c4;
-
-  /* background slot */
-  --art-position: center 5%;
+  --color-bg: #f2f4f8;
+  --color-surface: #ffffffea;
+  --color-surface-raised: #f1f3f7;
+  --color-surface-sunken: #f5f6f9;
+  --color-border: #192d4817;
+  --color-border-strong: #202e421e;
+  --color-text: #141920;
+  --color-text-dim: #424e5f;
+  --color-text-faint: #5b6779;
+  --color-accent: #0967d9;
+  --color-accent-strong: #0455bc;
+  --color-on-accent: #fff;
+  --color-ok: #087349;
+  --color-warn: #915300;
+  --color-danger: #b62c36;
+  --color-focus: #0967d9;
+  --art-position: 68% 22%;
   --art: url("./assets/daybreak.webp");
   --bg-size: cover;
-  --bg-position: center top;
-  --bg-overlay: rgba(191, 227, 247, 0.86);
+  --bg-position: center;
+  --bg-overlay: linear-gradient(140deg, #eff4fbd9, #f4f5f9f8 61%);
 
   /* type */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;  --font-size-xs: 0.75rem;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --font-size-xs: 0.75rem;
   --font-size-sm: 0.8125rem;
   --font-size-md: 0.9375rem;
   --font-size-lg: 1.125rem;
@@ -53,9 +39,9 @@
   --line-height: 1.5;
 
   /* shape and space */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 13px;
+  --radius-lg: 21px;
   --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
@@ -65,10 +51,10 @@
   --space-6: 32px;
   --space-7: 48px;
   --icon-size: 18px;
-  --icon-stroke: 2;
+  --icon-stroke: 1.8;
 
   /* depth and motion */
-  --shadow-card: 0 1px 2px rgba(12, 43, 64, 0.10), 0 8px 24px rgba(12, 43, 64, 0.08);
+  --shadow-card: inset 0 1px 0 #fff, 0 1px 2px #132a4710, 0 10px 38px #132a4707;
   --shadow-pop: 0 12px 40px rgba(12, 43, 64, 0.18);
   --transition: 140ms ease;
 }
@@ -84,62 +70,12 @@ html.cjk {
   --font-mono: "Cascadia Mono", Consolas, "Microsoft YaHei UI", "Noto Sans Mono CJK SC", monospace;
 }
 
-/* Dark two-pane desktop configuration surface. */
-:root {
-  color-scheme: dark;
-  --color-bg: #0c1520;
-  --color-surface: #142331;
-  --color-surface-raised: #203647;
-  --color-surface-sunken: #0e1924;
-  --color-border: #2b4153;
-  --color-border-strong: #486579;
-  --color-text: #f2f5f4;
-  --color-text-dim: #b4c5d2;
-  --color-text-faint: #95abbd;
-  --color-accent: #75dfcc;
-  --color-accent-strong: #96f0df;
-  --color-on-accent: #052b2b;
-  --color-focus: #9ee5fa;
-  --color-ok: #79e1a4;
-  --color-danger: #ff9c9c;
-  --color-warn: #f5cc87;
-  --bg-overlay: linear-gradient(165deg, #091624de, #0c1520ed 70%);
-  --shadow-card: 0 8px 24px #0002;
-}
-#nav { background:#0a141fee; overflow-y:auto; }
-#nav .brand { flex-direction:column; gap:0; align-items:flex-start; margin:4px 0 18px; }
-.brand strong { font:italic bold 42px Georgia,serif; letter-spacing:-3px; }
-.brand strong span { color:#ff586e }
-.brand small, .game-hero small { letter-spacing:.22em; font-size:11px; color:var(--color-accent) }
 :root.has-wallpaper { --art-position: center; }
-#app .game-hero {
-  min-height: clamp(220px, 34vh, 320px);
-  padding: clamp(20px, 3vw, 32px);
-  justify-content: flex-end;
-  border-radius: 18px;
-  border: 1px solid #9bd9ff45;
-  box-shadow: var(--shadow-card);
-  background: linear-gradient(0deg, #061222f5, #061222c4 36%, transparent 78%),
-              linear-gradient(100deg, #05152973, transparent 78%),
-              var(--art) var(--art-position) / cover;
-  text-shadow: 0 1px 6px #000b;
-}
-#app .game-hero h1 { font: normal clamp(32px, 4vw, 46px)/1.08 Georgia, serif; letter-spacing: -.025em; }
-#app .game-hero p { color: #e1edf8; font-size: 14px; max-width: 62ch; }
-#app .game-hero small { color: #a3f4ec; font-weight: bold; }
-#app .setup-hero { padding-top: 100px; background-image: linear-gradient(0deg,#061222fa,#061222c9 47%,transparent 88%), var(--art); background-size: cover; background-position: var(--art-position); }
-#app .setup-hero h1 { font: bold clamp(24px, 2.7vw, 34px)/1.2 var(--font-ui); }
 .art-preview { aspect-ratio: 16/9; background: var(--art) center / cover; border-radius: 12px; border: 1px solid var(--color-border); }
 .art-field .btn { padding: 8px 10px; font-size: 14px; }
 @media (max-width:900px) { .art-preview { max-width: 320px; } }
-#app .nav-item.active { color:var(--color-accent); box-shadow:inset 3px 0; }
 #app .card[hidden] { display:none; }
 #app .savebar { bottom:0; flex-wrap:wrap; gap:8px; z-index:2; }
 #app .tabs { gap:6px; }
 #app .tabs .btn { padding:7px 10px; }
 #app textarea { display:block; width:100%; min-height:45vh; font:14px/1.6 var(--font-mono); background:var(--color-surface-sunken); color:inherit; padding:16px; margin:14px 0; border:1px solid var(--color-border); }
-@media(max-width:900px) {
-  #nav .brand {padding:0}
-  .brand strong {font-size:24px}
-  .brand small {display:none}
-}

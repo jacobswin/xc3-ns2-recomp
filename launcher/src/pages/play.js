@@ -59,16 +59,10 @@ export async function render(el, ctx) {
 
     el.innerHTML = `
       <div class="page">
-        <div class="hero game-hero">
+        <div class="hero game-hero play-hero">
           <small>NINTENDO SWITCH 2 EDITION &nbsp; / &nbsp; v3.0.0</small>
           <h1>Xenoblade Chronicles 3</h1>
-          <p class="faint note">${esc(t('play.footer'))}</p>
-        </div>
-        ${problems.map((p) => `<div class="banner danger">${icon('circle-x')}<div>${esc(p)}</div></div>`).join('')}
-        ${problems.length && ov.repo_ok ? `<div><button class="btn primary" id="to-setup">${icon(chosen ? 'hammer' : 'folder-open')}${esc(t(chosen ? 'play.openSetup' : 'play.chooseFiles'))}</button></div>` : ''}
-        ${upgradeBanner}
-
-        <div class="row wrap">
+        <div class="row wrap play-actions">
           ${
             upgradeNeeded && !running
               ? `<button class="btn primary big" id="finish-upgrade">${icon('hammer')}${esc(t('play.finishUpgrade'))}</button>
@@ -77,9 +71,14 @@ export async function render(el, ctx) {
                  ${ready || running || status.state === 'exited' ? statusChip(status) : ''}`
           }
         </div>
+        </div>
+        ${problems.map((p) => `<div class="banner danger">${icon('circle-x')}<div>${esc(p)}</div></div>`).join('')}
+        ${problems.length && ov.repo_ok ? `<div><button class="btn primary" id="to-setup">${icon(chosen ? 'hammer' : 'folder-open')}${esc(t(chosen ? 'play.openSetup' : 'play.chooseFiles'))}</button></div>` : ''}
+        ${upgradeBanner}
+
         ${reportHtml(status)}
 
-        <div class="card">
+        <div class="card install-card">
           <h2>${icon('hard-drive')}${esc(t('play.install'))}</h2>
           <dl class="kv">
             <dt>${esc(t('play.gameFiles'))}</dt>
@@ -97,6 +96,7 @@ export async function render(el, ctx) {
             <button class="btn" id="open-dir" ${ov.repo_ok ? '' : 'disabled'}>${icon('folder-open')}${esc(t('play.openRunFolder'))}</button>
           </div>
         </div>
+        <p class="faint note">${esc(t('play.footer'))}</p>
       </div>`;
     refreshIcons();
     el.querySelector('#play')?.addEventListener('click', () => api('play', { menuLanguage: getLang() }).catch((e) => toast(errText(e), 'error')));
