@@ -103,7 +103,12 @@ jobs:
           $rt = Join-Path $PWD 'third_party/fefw-recomp/runtime'
           cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -E ""$re"" --no-tests=error --output-on-failure --timeout 120"
           exit $LASTEXITCODE
-      - name: Known failures (reported only)
+      - name: Prepare software Vulkan and validate its driver and layer
+        if: steps.scope.outputs.run == 'true'
+        shell: pwsh
+        timeout-minutes: 15
+        run: ./tools/ci/windows-test-vulkan.ps1
+      - name: Vulkan runtime diagnostics (reported only)
         if: steps.scope.outputs.run == 'true'
         shell: pwsh
         continue-on-error: true
