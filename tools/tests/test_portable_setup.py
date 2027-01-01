@@ -7,11 +7,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/ci"))
 sys.path.insert(0, str(ROOT / "tools/analysis"))
+sys.path.insert(0, str(ROOT / "tools/setup"))
+import xc3_setup as setup
 from portable_smoke import fixture, fixture_archive
 from stage_portable import Package, check_name
 import nup_extract as nup
@@ -38,6 +41,39 @@ class TestPortableSetup(unittest.TestCase):
         second = self.plan()
         self.assertIn(nup.OPTIONAL[1], second["titles"])
         self.assertNotEqual(first["id"], second["id"])
+
+    def test_damaged_table_stops_before_extracting(self):
+        fixture_archive(self.input)
+        data = bytearray(self.input.read_bytes())
+        data[180] ^= 1
+        self.input.write_bytes(data)
+        with self.assertRaisesRegex(SystemExit, "table SHA-256"):
+            self.plan()
+        self.assertEqual(list(self.root.iterdir()), [self.input])
+
+    def test_loose_indexed_folder_matches_launcher_and_direct_folder_wins(self):
+        addon = self.root / "dlc" / nup.DATA
+        nested = addon / "0/romfs"
+        nested.mkdir(parents=True)
+        (nested / "bf3.ard").write_bytes(b"data")
+        self.assertEqual(setup.find_dlc_romfs(self.root, 9), nested)
+        direct = addon / "romfs"
+        direct.mkdir()
+        (direct / "bf3.ard").write_bytes(b"data")
+        self.assertEqual(setup.find_dlc_romfs(self.root, 9), direct)
+
+    def test_indexed_input_is_linked_read_only_with_literal_special_characters(self):
+        source = self.root / "输入&source" / "dlc" / nup.DATA / "0" / "romfs"
+        source.mkdir(parents=True)
+        for name in ("bf3.arh", "bf3.ard"):
+            (source / name).write_bytes(b"test")
+        run = self.root / "test installation"
+        runner = setup.Runner(run, False)
+        with mock.patch.object(runner, "log"):
+            setup.link_dlc(run, runner, dump_hint=self.root / "输入&source")
+        self.assertTrue(setup.has_game_data(run))
+        self.assertEqual(setup.dlc_present(run), [9])
+        self.assertEqual((source / "bf3.ard").read_bytes(), b"test")
 
     def test_missing_data_fails_before_extracting(self):
         fixture_archive(self.input, with_data=False)

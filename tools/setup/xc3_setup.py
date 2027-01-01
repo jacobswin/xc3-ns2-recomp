@@ -154,6 +154,9 @@ class Runner:
         self.write_status(progress=dict(self.live))
 
     def run(self, argv, cwd=None, env=None, on_line=None):
+        # The isolated interpreter ignores PYTHONUTF8. Startup flags also apply when output is piped.
+        if os.name == "nt" and Path(argv[0]).name.lower() == "python.exe":
+            argv = [argv[0], "-X", "utf8", *argv[1:]]
         shown = " ".join(str(a) for a in argv)
         self.log("  $ " + shown)
         if self.dry:
@@ -1971,8 +1974,21 @@ def junction(link, target, r):
     if r.dry:
         return 0
     link.parent.mkdir(parents=True, exist_ok=True)
-    return subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    # Pass Windows paths directly, including Unicode and shell metacharacters from a picker.
+    if os.name == "nt":
+        import _winapi
+        try:
+            _winapi.CreateJunction(str(target.absolute()), str(link.absolute()))
+            return 0
+        except OSError as exc:
+            r.log("  cannot create a directory junction: %s" % exc)
+            return 1
+    try:
+        link.symlink_to(target.absolute(), target_is_directory=True)
+        return 0
+    except OSError as exc:
+        r.log("  cannot link the input directory: %s" % exc)
+        return 1
 
 
 def link_boot_romfs(r, repo, install):
@@ -2034,9 +2050,25 @@ def find_dlc_romfs(dump_hint, index):
         roots.extend([hint / "dlc", hint, hint.parent / "dlc", hint.parent])
     tid = addon_tid(index)
     for root in roots:
-        for cand in (root / tid.lower() / "romfs", root / tid / "romfs"):
-            if cand.is_dir() and any(cand.iterdir()):
-                return cand
+        for name in dict.fromkeys((tid.lower(), tid)):
+            addon = root / name
+            if not addon.is_dir():
+                continue
+            # Match the launcher's bounded search. The reference NUP layout includes an index
+            # between the title ID and romfs, while the local importer writes <id>/romfs.
+            level = [addon]
+            for _ in range(6):
+                children = []
+                for directory in level:
+                    romfs = directory / "romfs"
+                    if romfs.is_dir() and any(romfs.iterdir()):
+                        return romfs
+                    children.extend(p for p in sorted(directory.iterdir())
+                                    if p.name.casefold() not in ("exefs", "romfs") and p.is_dir()
+                                    and not p.is_symlink() and not _is_reparse_point(p))
+                level = children
+                if not level:
+                    break
     return None
 
 

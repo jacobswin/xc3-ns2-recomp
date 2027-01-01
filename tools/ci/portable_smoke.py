@@ -55,24 +55,35 @@ def fixture_archive(path, with_data=True, optional=False, compressed=False):
         for item in range(first, first + count):
             children.extend(struct.pack("<I", item))
 
+    identity = hashlib.sha256()
     for tid, parts in packages:
         root = len(directories) // 24
-        records.extend(struct.pack("<QIII44x", tid, root, 0xffffffff, root + len(parts)))
+        exefs = root + 1 if "exefs" in parts else 0xffffffff
+        kind = 0 if "exefs" in parts else 2
+        records.extend(struct.pack("<QIIIIB39x", tid, root, exefs, root + len(parts), 0, kind))
+        identity.update(struct.pack("<QIB", tid, 0, kind))
         directory("root", root + 1, len(parts))
         for part, entries in parts.items():
             directory(part, total_dirs + len(files) // 80, len(entries))
-            for name, data in entries.items():
+            for name, data in sorted(entries.items()):
                 stored = data
                 if compressed:
                     import zstandard
                     stored = zstandard.ZstdCompressor().compress(data)
-                files.extend(struct.pack("<IIQQQ32sB15x", *label(name), len(data), 128 + len(payload),
+                payload.extend(bytes(-len(payload) % 16))
+                files.extend(struct.pack("<IIQQQ32sB15x", *label(name), len(data), len(payload),
                                          len(stored), hashlib.sha256(data).digest(), int(compressed)))
                 payload.extend(stored)
-    tables = records + directories + files + children
-    toc = struct.pack("<4sIQQQQ8x", b"TOC\x01", len(packages), total_dirs, len(files) // 80, 48 + len(tables), len(strings))
-    toc += tables + strings
-    path.write_bytes(struct.pack("<4s4xQQ104x", b"NUP\x01", 128 + len(payload), len(toc)) + payload + toc)
+    pool = 48 + sum(map(len, (records, directories, files, children)))
+    blob = (128 + pool + len(strings) + 15) & ~15
+    for offset in range(16, len(files), 80):
+        relative = struct.unpack_from("<Q", files, offset)[0]
+        struct.pack_into("<Q", files, offset, blob + relative)
+    toc = struct.pack("<4sIQQQQ8x", b"TOC\x01", len(packages), total_dirs, len(files) // 80, pool, len(strings))
+    toc += records + directories + files + children + strings
+    header = struct.pack("<4sHHQQ32sQQII16s32x", b"NUP\x01", 128, 1, 128, len(toc), hashlib.sha256(toc).digest(),
+                         blob, blob + len(payload), len(packages), 0, identity.digest()[:16])
+    path.write_bytes((header + toc).ljust(blob, b"\0") + payload)
 
 
 def smoke(root):
@@ -90,7 +101,7 @@ def smoke(root):
     env["PATH"] = os.pathsep.join(map(str, (windir / "System32", windir)))
     with tempfile.TemporaryDirectory(prefix="portable test ") as temp:
         test = Path(temp)
-        dump = test / "input"
+        dump = test / "input&测试"
         run = test / "run"
         run.mkdir()
         nup = test / "synthetic input.nup"

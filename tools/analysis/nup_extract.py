@@ -39,6 +39,14 @@ CHUNK = 8 << 20
 
 def load(path):
     f = open(path, "rb")
+    try:
+        return read_table(f)
+    except BaseException:
+        f.close()
+        raise
+
+
+def read_table(f):
     sb = f.read(0x80)
     if len(sb) < 0x80 or sb[:4] != b"NUP\x01":
         sys.exit("not a .nup: %r" % sb[:4])
@@ -49,6 +57,9 @@ def load(path):
     t = f.read(toc_size)
     if t[:4] != b"TOC\x01":
         sys.exit("bad TOC")
+    # Validate metadata before trusting a table's offsets or using its digest as a resume key.
+    if hashlib.sha256(t).digest() != sb[0x18:0x38]:
+        sys.exit("invalid .nup table SHA-256")
     pkgs = struct.unpack_from("<I", t, 4)[0]
     dirs, files = struct.unpack_from("<QQ", t, 8)
     pool_at, pool_n = struct.unpack_from("<QQ", t, 0x18)
