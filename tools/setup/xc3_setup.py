@@ -2122,9 +2122,9 @@ def step_ingest(r, repo, install, nup, dump, exefs_in, romfs_in):
             if out.is_dir() and any(out.iterdir()) and not (out / ".nup_partial").exists():
                 continue
             r.note_progress("unpacking add-on content %d (about %.1f GB)" % (index, XC3_ADDON_GB[index]))
-            if r.run([py, extract, "--nup", nup, "--tid", addon_tid(index), "--part", "romfs", "--out", out]) != 0:
-                return r.end_step("ingest", started, False,
-                                  "add-on %d could not be unpacked: the game needs it, is it in the .nup?" % index)
+            optional = ["--optional"] if index != XC3_DATA_INDEX else []
+            if r.run([py, extract, "--nup", nup, "--tid", addon_tid(index), "--part", "romfs", "--out", out, *optional]) != 0:
+                return r.end_step("ingest", started, False, "add-on %d could not be unpacked" % index)
         link_dlc(install, r)
     elif exefs_in or dump:
         base = exefs_in or dump

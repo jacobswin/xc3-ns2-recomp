@@ -3,6 +3,7 @@ import { esc, icon, refreshIcons } from '../util.js';
 import { t } from '../i18n.js';
 
 export async function render(el) {
+  const revision = __XC3_REVISION__;
   let version = '';
   try {
     version = await getVersion();
@@ -21,6 +22,7 @@ export async function render(el) {
 
         <dl class="kv">
           <dt>${esc(t('about.version'))}</dt><dd>${esc(version)}</dd>
+          <dt>${esc(t('about.build'))}</dt><dd><code id="build-revision">${esc(revision || 'dev')}</code></dd>
           <dt>${esc(t('about.licence'))}</dt><dd>GPL-3.0-or-later</dd>
           <dt>${esc(t('about.builtWith'))}</dt><dd>Tauri 2, Lucide icons (ISC)</dd>
           <dt>${esc(t('about.credits'))}</dt><dd>${esc(t('about.creditsText'))}</dd>

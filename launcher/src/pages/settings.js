@@ -210,7 +210,7 @@ export async function render(el, ctx) {
     language: (f, x) => `<select aria-label="${esc(t(f.label))}" data-f="${f.id}">${listLangs().map((l) => `<option value="${esc(l.code)}" ${l.code === x ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`,
   };
 
-  const fieldHtml = (f) => `
+  const fieldHtml = (f) => cfg.isolated && ['game_dir', 'repo_dir'].includes(f.id) ? '' : `
     <div class="field">
       <label class="name">${esc(t(f.label))}${f.hint ? `<span class="hint">${esc(t(f.hint))}</span>` : ''}${(f.statuses || (f.status ? [f.status] : [])).map((k) => `<span class="hint" data-status="${k}">${esc(t('settings.files.checking'))}</span>`).join('')}</label>
       <div class="control">${CONTROL[f.type](f, model[f.id])}</div>

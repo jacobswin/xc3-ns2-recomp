@@ -88,7 +88,7 @@ async function go(page, opts = {}) {
   drawNav();
   view.scrollTop = 0;
   try {
-    await PAGES[page].mod.render(view, { ...ctx, section: page, ...opts });
+    await PAGES[page].mod.render(view, { ...ctx, section: page, active: () => current === page, ...opts });
   } catch (e) {
     view.innerHTML = `<div class="page"><div class="banner danger">${icon('circle-x')}<div>${esc(errText(e))}</div></div></div>`;
     toast(errText(e), 'error');
@@ -112,7 +112,7 @@ async function boot() {
   drawShell();
   await loadWallpaper();
   // first run: no game files chosen yet
-  updates.autoCheck();
+  if (!cfg.isolated) updates.autoCheck();
   gameRunning = (await api('game_status').catch(() => null))?.state === 'running';
   startNavigation(go, () => gameRunning);
   go(cfg.dump_dir ? 'play' : 'setup', { firstRun: !cfg.dump_dir });

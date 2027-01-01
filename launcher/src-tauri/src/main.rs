@@ -32,6 +32,9 @@ use tauri_plugin_dialog::DialogExt;
 struct Config {
     /// The repository checkout. Empty: found from the launcher's own location.
     repo_dir: String,
+    /// Derived from the local validation marker. A config file cannot opt in or out.
+    #[serde(skip_deserializing)]
+    isolated: bool,
     /// The folder the player's .nup was unpacked into (exefs/, romfs/ and dlc/<title id>/romfs), or a dump folder laid out the same way.
     dump_dir: String,
     /// Where nxrt.ini, controls.ini, the log and the saves live. Empty: the launcher's own folder (package) or <repo>/work/play.
@@ -54,7 +57,13 @@ fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn load_config(app: &AppHandle) -> Config {
-    config_path(app).ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    let mut cfg: Config = config_path(app).ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    cfg.isolated = exe_dir().join("xc3-isolated.flag").is_file();
+    if cfg.isolated {
+        cfg.game_dir.clear();
+        cfg.repo_dir.clear();
+    }
+    cfg
 }
 
 pub(crate) use setup::exe_dir;
@@ -416,7 +425,8 @@ fn jobs_of(cfg: &Config) -> usize {
     if cfg.jobs > 0 {
         return cfg.jobs as usize;
     }
-    std::thread::available_parallelism().map(|n| n.get().saturating_sub(1)).unwrap_or(2).max(1)
+    let jobs = std::thread::available_parallelism().map(|n| n.get().saturating_sub(1)).unwrap_or(2).max(1);
+    if cfg.isolated { jobs.min(8) } else { jobs }
 }
 
 #[derive(Serialize)]
@@ -435,6 +445,9 @@ fn get_config(app: AppHandle) -> Config {
 
 #[tauri::command]
 fn save_config(app: AppHandle, config: Config) -> Result<(), String> {
+    if exe_dir().join("xc3-isolated.flag").is_file() && (!config.game_dir.is_empty() || !config.repo_dir.is_empty()) {
+        return Err("This isolated test build writes only to its own folder.".into());
+    }
     let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
     settings::write_atomic(&config_path(&app)?, &text).map_err(|e| format!("cannot save launcher settings: {e}"))
 }
@@ -550,8 +563,26 @@ async fn import_nup(app: AppHandle, state: State<'_, Arc<setup::Shared>>, path: 
     let py = paths.python();
     let emitter = app.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<String, String> {
-        let total = NUP_PARTS.len() as u64;
-        for (n, (tid, part, rel, sentinel)) in NUP_PARTS.iter().enumerate() {
+        let _guard = idle(&emitter)?;
+        #[derive(Deserialize)]
+        struct Plan { id: String, titles: Vec<String> }
+        let mut inspect = std::process::Command::new(&py);
+        inspect.args(["-X", "utf8"]).arg(&script).arg("--nup").arg(&src).arg("--xc3-plan");
+        setup::quiet(&mut inspect);
+        let result = inspect.output().map_err(|e| format!("Cannot inspect the .nup: {e}"))?;
+        if !result.status.success() {
+            return Err(format!("Cannot use this .nup: {}", String::from_utf8_lossy(&result.stderr).trim()));
+        }
+        let plan: Plan = serde_json::from_slice(&result.stdout).map_err(|e| format!("Invalid import plan: {e}"))?;
+        if plan.id.len() != 20 || !plan.id.bytes().all(|b| b.is_ascii_hexdigit())
+            || ![NUP_PARTS[0].0, dump::REQUIRED_ADDON].iter().all(|id| plan.titles.iter().any(|t| t == id)) {
+            return Err("The program or required data add-on is missing.".into());
+        }
+        // A retry reuses this archive's verified parts, never a different dump's partial extraction.
+        let out = out.join(plan.id);
+        let parts: Vec<_> = NUP_PARTS.iter().filter(|(tid, ..)| plan.titles.iter().any(|t| t == tid)).collect();
+        let total = parts.len() as u64;
+        for (n, (tid, part, rel, sentinel)) in parts.into_iter().enumerate() {
             let dir = rel.split('/').fold(out.clone(), |p, r| p.join(r));
             let _ = emitter.emit("nup-progress", NupProgress { done: n as u64, total, file: (*rel).to_string() });
             if nup_part_done(&dir, sentinel) {
@@ -561,7 +592,7 @@ async fn import_nup(app: AppHandle, state: State<'_, Arc<setup::Shared>>, path: 
             let marker = dir.join(".nup_partial");
             fs::write(&marker, b"").map_err(|e| e.to_string())?;
             let mut c = std::process::Command::new(&py);
-            c.arg(&script)
+            c.args(["-X", "utf8"]).arg(&script)
                 .args(["--nup"])
                 .arg(&src)
                 .args(["--tid", tid, "--part", part, "--out"])

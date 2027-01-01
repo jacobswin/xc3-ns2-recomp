@@ -26,6 +26,9 @@ needed, so --list and --files work on a machine without it.
 """
 import argparse
 import hashlib
+import json
+import tempfile
+from pathlib import Path, PureWindowsPath
 import os
 import struct
 import sys
@@ -37,9 +40,11 @@ CHUNK = 8 << 20
 def load(path):
     f = open(path, "rb")
     sb = f.read(0x80)
-    if sb[:4] != b"NUP\x01":
+    if len(sb) < 0x80 or sb[:4] != b"NUP\x01":
         sys.exit("not a .nup: %r" % sb[:4])
     toc_off, toc_size = struct.unpack_from("<QQ", sb, 0x08)
+    if toc_size < 0x30 or toc_off + toc_size > os.fstat(f.fileno()).st_size:
+        sys.exit("truncated .nup table of contents")
     f.seek(toc_off)
     t = f.read(toc_size)
     if t[:4] != b"TOC\x01":
@@ -50,19 +55,35 @@ def load(path):
     dir_at = 0x30 + 0x40 * pkgs
     file_at = dir_at + 0x18 * dirs
     child_at = file_at + 0x50 * files
-    return dict(f=f, t=t, pkgs=pkgs, dirs=dirs, files=files, pool_at=pool_at, dir_at=dir_at,
+    if child_at > pool_at or pool_at + pool_n > len(t):
+        sys.exit("invalid .nup table bounds")
+    return dict(f=f, t=t, pkgs=pkgs, dirs=dirs, files=files, pool_at=pool_at, pool_n=pool_n, dir_at=dir_at,
                 file_at=file_at, child_at=child_at)
 
 
 def name(m, rec):
     off, ln = struct.unpack_from("<II", m["t"], rec)
-    return m["t"][m["pool_at"] + off: m["pool_at"] + off + ln].decode("utf-8", "replace")
+    if off + ln > m["pool_n"]:
+        sys.exit("invalid .nup filename range")
+    component = m["t"][m["pool_at"] + off: m["pool_at"] + off + ln].decode("utf-8")
+    # A directory entry names one child. Never interpret it as an absolute path, device or NTFS stream.
+    if (not component or component[-1] in ". " or any(ord(c) < 32 or c in '<>:"/\\|?*' for c in component)
+            or PureWindowsPath(component).is_reserved()):
+        sys.exit("unsafe filename in .nup")
+    return component
 
 
 def kids(m, d):
+    if not 0 <= d < m['dirs']:
+        sys.exit("invalid .nup directory")
     rec = m['dir_at'] + 0x18 * d
     first, cnt = struct.unpack_from("<II", m["t"], rec + 8)
-    return [struct.unpack_from("<I", m["t"], m["child_at"] + 4 * s)[0] for s in range(first, first + cnt)]
+    if m["child_at"] + 4 * (first + cnt) > m["pool_at"]:
+        sys.exit("invalid .nup child range")
+    children = [struct.unpack_from("<I", m["t"], m["child_at"] + 4 * s)[0] for s in range(first, first + cnt)]
+    if any(k >= m["dirs"] + m["files"] for k in children):
+        sys.exit("invalid .nup child")
+    return children
 
 
 def pkg_rec(m, i):
@@ -107,13 +128,18 @@ def start_dir(m, i, part):
     return d if d is not None else program_sub(m, rec['root'], 'romfs')
 
 
-def walk(m, d, prefix, out, only):
+def walk(m, d, prefix, out, only, seen=None):
+    if seen is None:
+        seen = set()
+    if d in seen or prefix.count('/') > 128:
+        sys.exit("loop or excessive directory depth in .nup")
+    seen.add(d)
     for k in kids(m, d):
         if k < m['dirs']:
             sub = prefix + name(m, m['dir_at'] + 0x18 * k) + '/'
             if only and not (sub.startswith(only) or only.startswith(sub)):
                 continue
-            walk(m, k, sub, out, only)
+            walk(m, k, sub, out, only, seen)
         else:
             fr = m['file_at'] + 0x50 * (k - m['dirs'])
             p = prefix + name(m, fr)
@@ -168,6 +194,90 @@ def verify_file(f, size, off, codec, stored, digest):
     return False, "unknown codec %d" % codec
 
 
+PROGRAM = "040074F013262001"
+DATA = "010074F013263009"
+OPTIONAL = tuple("010074F01326300%d" % i for i in range(1, 5))
+
+
+def xc3_plan(m):
+    """Inspect only the input table. The selected title IDs decide which optional packs to unpack."""
+    titles = {}
+    for i in range(m["pkgs"]):
+        rec = pkg_rec(m, i)
+        tid = "%08X%08X" % (rec["hi"], rec["lo"])
+        if tid in (PROGRAM, DATA, *OPTIONAL):
+            if tid in titles:
+                sys.exit(f"duplicate package {tid}")
+            titles[tid] = i
+    for tid in (PROGRAM, DATA):
+        if tid not in titles:
+            sys.exit(f"missing required package {tid}")
+    length = os.fstat(m["f"].fileno()).st_size
+    for tid, i in titles.items():
+        for part in (("exefs", "romfs") if tid == PROGRAM else ("romfs",)):
+            d = start_dir(m, i, part)
+            if d is None:
+                sys.exit(f"package {tid} has no {part}")
+            files = []
+            walk(m, d, "", files, "")
+            paths = {row[0].casefold() for row in files}
+            if not files or len(paths) != len(files):
+                sys.exit(f"empty or ambiguous {part} in {tid}")
+            if tid == DATA and not {"bf3.ard", "bf3.arh"} <= paths:
+                sys.exit("the required data package is incomplete")
+            if part == "exefs" and not {"main", "sdk", "rtld", "subsdk0", "subsdk1", "subsdk2", "subsdk3"} <= paths:
+                sys.exit("the program is missing required modules")
+            for _, size, off, codec, stored, _ in files:
+                if codec not in (0, 1) or off + stored > length or (codec == 0 and size != stored):
+                    sys.exit(f"unsupported or truncated file in {tid}")
+    return {"id": hashlib.sha256(m["t"]).hexdigest()[:20], "titles": sorted(titles)}
+
+
+def extract_file(src, root, row):
+    relative, size, off, codec, stored, digest = row
+    root = Path(root)
+    dst = root / relative
+    if not dst.resolve().is_relative_to(root.resolve()) or dst.is_symlink():
+        sys.exit("output path would leave the extraction folder")
+    if dst.is_file() and dst.stat().st_size == size:
+        with dst.open("rb") as existing:
+            if hashlib.file_digest(existing, "sha256").digest() == digest:
+                return
+    if codec not in (0, 1) or (codec == 0 and stored != size) or off + stored > os.fstat(src.fileno()).st_size:
+        sys.exit(f"invalid extent or unsupported compression at {relative}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src.seek(off)
+    decoder = None
+    if codec == 1:
+        import zstandard
+        decoder = zstandard.ZstdDecompressor().decompressobj()
+    h = hashlib.sha256()
+    written = 0
+    left = stored
+    # A cancelled or failed extraction must never leave a completed-looking asset behind.
+    with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False, prefix=".xc3-", suffix=".partial") as f:
+        tmp = Path(f.name)
+        try:
+            while left:
+                raw = src.read(min(CHUNK, left))
+                if not raw:
+                    sys.exit(f"short read at {relative}")
+                left -= len(raw)
+                data = decoder.decompress(raw) if decoder else raw
+                written += len(data)
+                if written > size:
+                    sys.exit(f"excess output at {relative}")
+                h.update(data)
+                f.write(data)
+            if written != size or h.digest() != digest or (decoder and not decoder.eof):
+                sys.exit(f"size or SHA-256 mismatch at {relative}")
+            f.close()
+            os.replace(tmp, dst)
+        finally:
+            f.close()
+            tmp.unlink(missing_ok=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--nup', required=True)
@@ -177,14 +287,21 @@ def main():
     ap.add_argument('--out')
     ap.add_argument('--only', default='')
     ap.add_argument('--list', action='store_true')
+    ap.add_argument('--xc3-plan', action='store_true', help='validate mandatory packages and list present optional DLC')
+    ap.add_argument('--optional', action='store_true', help='skip an absent optional XC3 DLC package')
     ap.add_argument('--files', type=int, default=None, metavar='PKG')
     ap.add_argument('--verify', action='store_true')
     ap.add_argument('--max-gb', type=float, default=0.0)
     a = ap.parse_args()
     m = load(a.nup)
+    if a.xc3_plan:
+        print(json.dumps(xc3_plan(m)))
+        return 0
     if a.tid:
         want = int(a.tid, 16)
         hit = [i for i in range(m['pkgs']) if ((pkg_rec(m, i)['hi'] << 32) | pkg_rec(m, i)['lo']) == want]
+        if not hit and a.optional and a.tid.upper() in OPTIONAL:
+            return 0
         if not hit:
             sys.exit('no package with title id %s in this .nup' % a.tid)
         a.pkg = hit[0]
@@ -247,46 +364,7 @@ def main():
     done = 0
     t0 = time.time()
     for p, size, off, codec, stored, digest in out:
-        dst = os.path.join(a.out, p.replace('/', os.sep))
-        if os.path.exists(dst) and os.path.getsize(dst) == size:
-            done += size
-            continue
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        f.seek(off)
-        if codec == 1:
-            import zstandard
-            h = hashlib.sha256()
-            written = 0
-            dobj = zstandard.ZstdDecompressor().decompressobj()
-            left = stored
-            with open(dst, 'wb') as g:
-                while left:
-                    raw = f.read(min(CHUNK, left))
-                    if not raw:
-                        sys.exit("short read at %s" % p)
-                    left -= len(raw)
-                    data = dobj.decompress(raw)
-                    if data:
-                        h.update(data)
-                        g.write(data)
-                        written += len(data)
-            if size and written != size:
-                sys.exit("size mismatch at %s: %d != %d" % (p, written, size))
-            if h.digest() != digest:
-                sys.exit("sha256 mismatch at %s" % p)
-        else:
-            h = hashlib.sha256()
-            left = size
-            with open(dst, 'wb') as g:
-                while left:
-                    b = f.read(min(CHUNK, left))
-                    if not b:
-                        sys.exit("short read at %s" % p)
-                    h.update(b)
-                    g.write(b)
-                    left -= len(b)
-            if h.digest() != digest:
-                sys.exit("sha256 mismatch at %s" % p)
+        extract_file(f, a.out, (p, size, off, codec, stored, digest))
         done += size
         if a.max_gb and done >= a.max_gb * 1e9:
             print("  stop at %.2f GB (--max-gb)" % (done / 1e9))

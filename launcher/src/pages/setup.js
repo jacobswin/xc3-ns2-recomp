@@ -109,6 +109,7 @@ export async function render(el, ctx) {
   let status = null;
   let log = [];
   let nupBusy = false;
+  let picking = false;
   let nupProgress = null;
   const refresh = async () => {
     report = path && ov.repo_ok ? await api('validate_dump', { path }) : null;
@@ -123,6 +124,39 @@ export async function render(el, ctx) {
     const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
     box.textContent = log.join('\n');
     if (atEnd) box.scrollTop = box.scrollHeight;
+  }
+
+  async function choose(isNup) {
+    if (picking || status.progress.state === 'running') return;
+    picking = true;
+    try {
+      const picked = isNup
+        ? await api('pick_nup', { start: null })
+        : await api('pick_folder', { title: t('setup.chooseDumpTitle'), start: path || null });
+      if (!picked) return;
+      if (isNup) {
+        nupBusy = true;
+        nupProgress = null;
+        draw();
+      }
+      const selected = isNup ? await api('import_nup', { path: picked }) : picked;
+      path = selected;
+      report = null;
+      report = await api('validate_dump', { path });
+      // Only a successful, explicit file picker on a fresh package can start setup automatically.
+      if (status.package && !saved && report?.chosen && !status.complete && !status.cpu_problem) {
+        await api('save_dump', { path });
+        saved = path;
+        await api('start_setup');
+      }
+    } catch (e) {
+      toast(errText(e), 'error');
+    } finally {
+      nupBusy = false;
+      picking = false;
+      status = await api('setup_status').catch(() => status);
+      if (ctx.active()) draw();
+    }
   }
 
   function bindSteps() {
@@ -142,6 +176,7 @@ export async function render(el, ctx) {
 
   function draw() {
     const ok = report && report.chosen;
+    const busy = picking || status?.progress.state === 'running';
     if (!ov.repo_ok) {
       el.innerHTML = `<div class="page"><div class="hero game-hero setup-hero"><h1>${esc(t('setup.title'))}</h1></div>
         <div class="banner danger">${icon('circle-x')}<div>${esc(t('setup.repoMissing'))}</div></div></div>`;
@@ -159,14 +194,14 @@ export async function render(el, ctx) {
           <h2>${icon('folder-search')}${esc(t('setup.yourDump'))}</h2>
           <div class="stack">
             <div class="row">
-              <input type="text" id="path" spellcheck="false" placeholder="${esc(t('setup.pathPlaceholder'))}" value="${esc(path)}" />
-              <button class="btn" id="browse" ${nupBusy ? 'disabled' : ''}>${icon('folder-open')}${esc(t('common.browse'))}</button>
-              <button class="btn" id="browse-nup" ${nupBusy ? 'disabled' : ''}>${icon('file-archive')}${esc(t('setup.nup'))}</button>
+              <input type="text" id="path" ${busy ? 'disabled' : ''} spellcheck="false" placeholder="${esc(t('setup.pathPlaceholder'))}" value="${esc(path)}" />
+              <button class="btn" id="browse" ${busy ? 'disabled' : ''}>${icon('folder-open')}${esc(t('common.browse'))}</button>
+              <button class="btn" id="browse-nup" ${busy ? 'disabled' : ''}>${icon('file-archive')}${esc(t('setup.nup'))}</button>
             </div>
             ${nupBusy ? `<p class="dim" id="nup-msg">${esc(nupMsg(nupProgress))}</p><progress max="100" value="${nupPct(nupProgress)}"></progress>` : ''}
             <p class="faint">${esc(t('setup.nupHint'))}</p>
             <p class="faint">${esc(t('setup.dumpHint'))}</p>
-            ${status.package ? `<p class="faint">${esc(t('setup.packageComplete'))}</p>` : ''}
+            ${status.package ? `<p class="faint">${esc(t(saved ? 'setup.packageComplete' : 'setup.autoStart'))}</p>` : ''}
           </div>
         </div>
 
@@ -175,7 +210,7 @@ export async function render(el, ctx) {
         ${report && report.dlc && report.dlc.length ? `<div class="banner info">${icon('package')}<div>${esc(t('setup.dlcFound', { list: report.dlc.join(', ') }))}</div></div>` : ''}
 
         <div class="row">
-          <button class="btn ${ok && saved !== path ? 'primary' : ''}" id="use" ${ok && status.progress.state !== 'running' ? '' : 'disabled'}>${icon('circle-check')}${esc(t('setup.useFiles'))}</button>
+          <button class="btn ${ok && saved !== path ? 'primary' : ''}" id="use" ${ok && !busy && path !== saved ? '' : 'disabled'}>${icon('circle-check')}${esc(t('setup.useFiles'))}</button>
         </div>
 
         ${status.cpu_problem ? `<div class="banner danger" id="cpu-problem">${icon('circle-x')}<div><strong>${esc(t('setup.cpuProblem'))}</strong> ${esc(status.cpu_problem)}</div></div>` : ''}
@@ -199,28 +234,8 @@ export async function render(el, ctx) {
     };
     input.addEventListener('change', check);
     input.addEventListener('keydown', (e) => e.key === 'Enter' && check());
-    el.querySelector('#browse').addEventListener('click', async () => {
-      const picked = await api('pick_folder', { title: t('setup.chooseDumpTitle'), start: input.value || null });
-      if (picked) {
-        input.value = picked;
-        check();
-      }
-    });
-    el.querySelector('#browse-nup').addEventListener('click', async () => {
-      const picked = await api('pick_nup', { start: null });
-      if (!picked) return;
-      nupBusy = true;
-      nupProgress = null;
-      draw();
-      try {
-        path = await api('import_nup', { path: picked });
-        report = await api('validate_dump', { path });
-      } catch (e) {
-        toast(errText(e), 'error');
-      }
-      nupBusy = false;
-      draw();
-    });
+    el.querySelector('#browse').addEventListener('click', () => choose(false));
+    el.querySelector('#browse-nup').addEventListener('click', () => choose(true));
     el.querySelector('#use').addEventListener('click', async () => {
       try {
         await api('save_dump', { path });
@@ -263,7 +278,7 @@ export async function render(el, ctx) {
       stepsAt = now;
     }
     const card = el.querySelector('#steps-card');
-    if (card) {
+    if (card && sameStep) {
       card.outerHTML = stepsHtml(status);
       refreshIcons();
       bindSteps();

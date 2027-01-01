@@ -790,7 +790,7 @@ fn engine_script(repo: &Path) -> PathBuf {
 
 /// Runs the setup engine (engine/xc3_setup.py). The launcher is only the view: the engine writes setup/status.json and the
 /// checklist above reads it back.
-fn run_steps(r: &Runner, p: &Paths, _jobs: usize) -> Result<bool, String> {
+fn run_steps(r: &Runner, p: &Paths, jobs: usize) -> Result<bool, String> {
     let engine = engine_script(&p.repo);
     if !engine.is_file() {
         return Err(format!("the setup engine was not found at {}", engine.display()));
@@ -799,7 +799,7 @@ fn run_steps(r: &Runner, p: &Paths, _jobs: usize) -> Result<bool, String> {
         return Err("Python was not found. Install Python 3.12 with zstandard, or set XC3_PYTHON to its python.exe.".into());
     }
     let mut c = Command::new(p.python());
-    c.arg("-u")
+    c.args(["-X", "utf8", "-u"])
         .arg(&engine)
         .arg("--repo")
         .arg(&p.repo)
@@ -809,6 +809,8 @@ fn run_steps(r: &Runner, p: &Paths, _jobs: usize) -> Result<bool, String> {
         .arg(&p.exefs)
         .arg("--romfs")
         .arg(&p.romfs)
+        .arg("--jobs")
+        .arg(jobs.to_string())
         // the page's own tool card is this check; doctor.ps1 does not consult XC3_ENV yet, so on a machine that builds
         // it still reports cmake/ninja missing (measured 2026-11-17: exit 1 with the toolchain active)
         // A package's doctor step only says "the package carries everything" (0.4 s), and skipping it left the page's
@@ -816,6 +818,9 @@ fn run_steps(r: &Runner, p: &Paths, _jobs: usize) -> Result<bool, String> {
         // and reports the toolchain missing on a machine that builds.
         .arg("--skip")
         .arg(if p.package.is_some() { "" } else { "doctor" });
+    if p.package.is_some() {
+        c.arg("--package");
+    }
     if let Some(dlc) = &p.dlc {
         c.env("XC3_AOC_DIR", dlc);
     }
