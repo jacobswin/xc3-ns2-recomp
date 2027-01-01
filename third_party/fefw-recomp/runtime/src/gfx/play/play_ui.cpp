@@ -633,8 +633,12 @@ void pane_end(const LiveStatus& live) {
     ImGui::BeginChild("##desc_pane", ImVec2(0.0f, avail.y), 0, ImGuiWindowFlags_NoNav);
 
     // Top: Option explanation card
-    const float status_h = px(184.0f);
-    const float desc_h = std::max(px(100.0f), avail.y - status_h - px(12.0f));
+    // Budget for seven text rows plus a heading, optional VRAM row and separator.
+    // A narrow status panel may wrap the copy pool figures onto one extra line.
+    const nvn::VramLiveInfo vli = nvn::vram_live_info();
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, px(4.0f)));
+    const float status_h = px(24) + (vli.vram_total_mb > 0 ? 9 : 7) * ImGui::GetTextLineHeightWithSpacing();
+    const float desc_h = std::max(px(110.0f), avail.y - status_h - px(6.0f) - 2 * ImGui::GetStyle().ItemSpacing.y);
     {
         const ImVec2 cp = ImGui::GetCursorScreenPos();
         const float cw = ImGui::GetContentRegionAvail().x;
@@ -693,10 +697,9 @@ void pane_end(const LiveStatus& live) {
         const char* up_txt = !dli.active_name.empty() ? dli.active_name.c_str()
                            : (!dli.upscaler.empty() ? dli.upscaler.c_str() : "-");
         ImGui::Text("%s: %s", tr("3D 超分", "3D Upscaler"), up_txt);
-        const nvn::VramLiveInfo vli = nvn::vram_live_info();
         if (vli.vram_total_mb > 0) {
             if (vli.budget_live) {
-                ImGui::Text("VRAM: %llu / %llu MiB  (%s %llu / %llu MiB%s)",
+                ImGui::TextWrapped("VRAM: %llu / %llu MiB  (%s %llu / %llu MiB%s)",
                             static_cast<unsigned long long>(vli.vram_used_mb),
                             static_cast<unsigned long long>(vli.vram_total_mb),
                             tr("拷贝池", "Copies"),
@@ -704,7 +707,7 @@ void pane_end(const LiveStatus& live) {
                             static_cast<unsigned long long>(vli.pool_cap_mb),
                             vli.capture_on ? ", capture" : "");
             } else {
-                ImGui::Text("VRAM: %llu MiB  (%s %llu / %llu MiB%s)",
+                ImGui::TextWrapped("VRAM: %llu MiB  (%s %llu / %llu MiB%s)",
                             static_cast<unsigned long long>(vli.vram_total_mb),
                             tr("拷贝池", "Copies"),
                             static_cast<unsigned long long>(vli.pool_copy_mb),
@@ -721,6 +724,7 @@ void pane_end(const LiveStatus& live) {
         ImGui::EndChild();
     }
 
+    ImGui::PopStyleVar();
     ImGui::EndChild();
     ImGui::PopID();
 }
@@ -2129,7 +2133,8 @@ void draw_settings_page(UiHost& host) {
     draw_category_tabs(p);
     ImGui::Dummy(ImVec2(0.0f, px(6.0f)));
 
-    const float bottom_h = px(56.0f);
+    // Leave room for the button row, separator, spacer and all three vertical gaps.
+    const float bottom_h = px(38.0f) + 3 * ImGui::GetStyle().ItemSpacing.y + 2.0f;
     switch (p.active_tab) {
         case 0: tab_display(live, p, bottom_h); break;
         case 1: tab_graphics(live, p, bottom_h); break;
@@ -2186,7 +2191,7 @@ void draw_settings_page(UiHost& host) {
         ImGui::TextColored(p.notice_warn ? kOrange : kEmerald, "%s", p.notice.c_str());
     } else {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kDimText, "%s", tr("提示：鼠标点左侧标签换页、点条目修改，滑块可以直接拖；手柄方向键与 L/R 同样可用。", "Tip: click a tab on the left and a row to edit, drag a slider; the gamepad d-pad and L/R also work."));
+        ImGui::TextColored(kDimText, "%s", tr("点击上方标签或按 L/R 切换页面。", "To switch tabs, click above or press L/R."));
     }
 }
 
@@ -2302,9 +2307,18 @@ void draw_settings_menu(UiHost& host, gfx::Overlay& ov) {
             ImGui::EndPopup();
         }
         ImGui::SameLine();
-        const std::string button = std::string(menu::code(g_language)) + "  ▾###language";
+        const std::string button = std::string(menu::code(g_language)) + "###language";
+        ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.30f, 0.50f));
         if (ImGui::Button(button.c_str(), ImVec2(lang_w, 0.0f))) ImGui::OpenPopup("##menu_language");
+        ImGui::PopStyleVar();
         const bool lang_foc = ImGui::IsItemFocused();
+        // The bundled font and some Windows UI fonts lack the down-triangle character.
+        const ImVec2 pos = ImGui::GetItemRectMax();
+        const float arrow_x = pos.x - px(16);
+        const float arrow_y = pos.y - ImGui::GetItemRectSize().y * 0.5f;
+        ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(arrow_x - px(4), arrow_y - px(2)),
+                                                      ImVec2(arrow_x + px(4), arrow_y - px(2)),
+                                                      ImVec2(arrow_x, arrow_y + px(3)), kColWhite);
         if (ImGui::BeginPopup("##menu_language")) {
             const int selected = static_cast<int>(menu::parse(host.settings().fps.menu_lang));
             for (int i = 0; i < menu::count; ++i) {

@@ -138,6 +138,34 @@ NXTEST(default_settings_draw_20_frames) {
     CHECK_EQ(host.begins, 0);
 }
 
+NXTEST(settings_footer_and_status_fit_a_720p_window) {
+    Headless ui;
+    FakeHost host;
+    // Match the vertical spacing of the desktop overlay. Only the rows should have to scroll.
+    ImGui::GetStyle().ItemSpacing = ImVec2(12, 10);
+    ImGui::GetStyle().WindowPadding = ImVec2(24, 18);
+    ImGui::GetStyle().FramePadding = ImVec2(12, 7);
+    for (int frame = 0; frame < 4; ++frame) {
+        ImGui::NewFrame();
+        ImGui::SetNextWindowSize(ImVec2(970, 610));
+        if (ImGui::Begin("Settings layout", nullptr, ImGuiWindowFlags_NoTitleBar)) play::draw_settings_page(host);
+        ImGui::End();
+        ImGui::Render();
+    }
+    ImGuiWindow* parent = ImGui::FindWindowByName("Settings layout");
+    REQUIRE(parent != nullptr);
+    CHECK(parent->ScrollMax.y <= 1.0f);
+    bool status_visible = false;
+    for (ImGuiWindow* window : ImGui::GetCurrentContext()->Windows) {
+        if (window->Active && std::strstr(window->Name, "##status_inner")) {
+            status_visible = true;
+            CHECK(window->ScrollMax.y <= 1.0f);
+        }
+    }
+    CHECK(status_visible);
+    CHECK_EQ(host.applies, 0);
+}
+
 NXTEST(every_tab_draws_in_each_menu_language) {
     for (const auto& choice : nxrt::menu::choices) {
         Headless ui;
