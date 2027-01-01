@@ -157,6 +157,7 @@ class Runner:
         # The isolated interpreter ignores PYTHONUTF8. Startup flags also apply when output is piped.
         if os.name == "nt" and Path(argv[0]).name.lower() == "python.exe":
             argv = [argv[0], "-X", "utf8", *argv[1:]]
+        self.start_error = ""
         shown = " ".join(str(a) for a in argv)
         self.log("  $ " + shown)
         if self.dry:
@@ -176,6 +177,7 @@ class Runner:
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      text=True, errors="replace", bufsize=1)
             except OSError as exc:
+                self.start_error = str(exc)
                 msg = "  failed to start %s: %s" % (argv[0], exc)
                 self.log(msg)
                 logf.write(msg + "\n")
@@ -966,7 +968,7 @@ def save_install_manifest(install, data, dry=False):
     tmp = p.with_suffix(".tmp")
     try:
         tmp.write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        os.replace(tmp, p)
+        _publish_file(tmp, p)
     except OSError:
         try:
             tmp.unlink()
@@ -1080,10 +1082,15 @@ def pe_export_names(path):
 
 def pe_imported_symbols(path, dll_name="xc3_rt.dll"):
     """Sorted symbol names imported from `dll_name` by a PE exe, or None if not a readable PE."""
+    import mmap
     try:
-        data = Path(path).read_bytes()
-    except OSError:
+        with Path(path).open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            return _pe_imports(data, dll_name)
+    except (OSError, ValueError, struct.error):
         return None
+
+
+def _pe_imports(data, dll_name):
     parsed = _pe_sections(data)
     if parsed is None:
         return None
@@ -1706,6 +1713,143 @@ def step_lift_package(r, repo, install, py, jobs):
     return r.end_step("lift", started, True)
 
 
+def _retryable_link_error(code, detail):
+    """Replay only interrupted compiler work. Source, storage and symbol errors need intervention."""
+    if not code:
+        return False
+    text = detail.casefold()
+    if re.search(r"no space left|disk (?:is )?full|nospaceleft|undefined (?:reference|symbol)|"
+                 r"unresolved external|duplicate symbol|multiple definition|lnk20(?:01|19|05)|磁盘空间不足", text):
+        return False
+    return bool((code & 0xffffffff) in {0xc0000017, 0xc000009a, 0xc000012d}
+                or re.search(r"out of memory|outofmemory|bad_alloc|memoryerror|paging file|commitment limit|"
+                             r"cannot allocate memory|not enough (?:memory|storage)|winerror (?:5|8|14|32|33|1455)\b|"
+                             r"sharing violation|being used by another process|access (?:is )?denied|accessdenied|"
+                             r"permission denied|filebusy|resource temporarily unavailable|"
+                             r"invalid (?:precompiled header|pch)|pch file|precompiled header (?:file|was)|"
+                             r"页面文件太小|内存不足|拒绝访问|另一个程序正在使用", text))
+
+
+def _publish_file(source, target):
+    """Same-volume replacement. A scanner can briefly hold a just-created Windows binary open."""
+    for attempt in range(5):
+        try:
+            os.replace(source, target)
+            return
+        except OSError as exc:
+            if attempt == 4 or not (isinstance(exc, PermissionError) or getattr(exc, "winerror", 0) in (5, 32, 33)):
+                raise
+            time.sleep(0.15 * (2 ** attempt))
+
+
+def _copy_runtime_file(source, target):
+    if target.is_file() and _files_equal(source, target):
+        return
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".xc-") as temp:
+        staged = Path(temp) / target.name
+        shutil.copy2(source, staged)
+        _publish_file(staged, target)
+
+
+def _object_ready(path):
+    """Reject empty, truncated and wrong-architecture objects left by an interrupted older build."""
+    try:
+        with path.open("rb") as f:
+            header = f.read(56)
+            size = os.fstat(f.fileno()).st_size
+        if len(header) < 56:
+            return False
+        machine, sections, _, ptr, count, extra = struct.unpack_from("<HHIIIH", header)
+        start, symbol_size = 20 + extra, 18
+        if machine == 0 and sections == 0xffff:  # Microsoft bigobj
+            machine = struct.unpack_from("<H", header, 6)[0]
+            sections, ptr, count = struct.unpack_from("<III", header, 44)
+            start, symbol_size = 56, 20
+        return (machine == 0x8664 and sections > 0 and start + sections * 40 <= size
+                and (not count or (ptr >= start + sections * 40 and ptr + count * symbol_size <= size)))
+    except OSError:
+        return False
+
+
+def _compile_to_file(argv, output, cwd, obj=True):
+    """Zig never writes an object or precompiled header that a subsequent setup can mistake for complete."""
+    try:
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix=".xc-") as temp:
+            staged = Path(temp) / output.name
+            proc = subprocess.run([*argv, "-o", str(staged)], cwd=str(cwd),
+                                  capture_output=True, text=True, errors="replace")
+            if proc.returncode:
+                return proc.returncode, (proc.stderr or proc.stdout or "").strip()
+            if not staged.is_file() or not staged.stat().st_size or (obj and not _object_ready(staged)):
+                return 1, "compiler did not produce a complete output file"
+            _publish_file(staged, output)
+            return 0, ""
+    except OSError as exc:
+        return 127, str(exc)
+
+
+def _compile_pending(r, todo, flags, inc, repo, pch_map, jobs):
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def build(item, use_pch=True):
+        s, o = item
+        pch = pch_map.get(s.parent.name) if use_pch and s.name.startswith("c_") else None
+        extra = ["-include-pch", str(pch)] if pch else []
+        return _compile_to_file([*flags, *extra, "-I" + str(inc), "-I" + str(s.parent), "-c", str(s)], o, repo)
+
+    failed = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {pool.submit(build, item): item for item in todo}
+        done = 0
+        for future in as_completed(futures):
+            item = futures[future]
+            code, detail = future.result()
+            if code:
+                failed.append((item, code, detail))
+            else:
+                done += 1
+                r.note_progress("compile %d/%d" % (done, len(todo)), 100.0 * done / len(todo))
+    for (s, _), code, detail in failed:
+        r.log("  compiler exit code: %d for %s: %s" % (code, s.name, detail[-1500:]))
+    for (s, _), code, detail in failed:
+        if not _retryable_link_error(code, detail) and detail:
+            return "compiling %s failed (exit code: %d)" % (s.name, code)
+    # All workers have exited, so the retry cannot overlap heavy parallel compiler processes.
+    for item, _, _ in failed:
+        s, _ = item
+        r.log("  retrying %s once, single worker without a precompiled header" % s.name)
+        code, detail = build(item, use_pch=False)
+        if code:
+            r.log("  %s failed on retry: %s" % (s.name, detail[-1500:]))
+            return "compiling %s failed after retry (exit code: %d)" % (s.name, code)
+        done += 1
+        r.note_progress("compile %d/%d" % (done, len(todo)), 100.0 * done / len(todo))
+    return ""
+
+
+def _link_to_staging(r, argv, exe):
+    """Keep any known-good EXE until the replacement is complete, validated and patched."""
+    if r.dry:
+        return "" if r.run([*argv, "-o", str(exe)]) == 0 else "the exe did not link"
+    for attempt in range(2):
+        with tempfile.TemporaryDirectory(dir=exe.parent, prefix=".xc-") as temp:
+            staged = Path(temp) / exe.name
+            diagnostics = collections.deque(maxlen=50)
+            code = r.run([*argv, "-o", str(staged)], on_line=diagnostics.append)
+            if not code:
+                if not staged.is_file() or not pe_imported_symbols(staged):
+                    return "the linked program is incomplete or does not import xc3_rt.dll"
+                if clear_high_entropy_va(staged):
+                    r.log("  patched %s: cleared HIGH_ENTROPY_VA" % exe.name)
+                _publish_file(staged, exe)
+                return ""
+            detail = "\n".join(diagnostics) or getattr(r, "start_error", "")
+            if attempt or (detail and not _retryable_link_error(code, detail)):
+                return "the exe did not link (exit code: %d)" % code
+        r.log("  linker exit code: %d; retrying once in a fresh output directory" % code)
+        time.sleep(0.75)
+
+
 def copy_runtime_dlls(r, runtime_dir, install, prev_dlls=None):
     """Every DLL the package put in runtime/ goes beside the exe: xc3_rt.dll, and the FFmpeg shared libraries the film's
     hardware decoders load. Nothing in the copy depends on the exe having just been built, so an install that keeps its
@@ -1724,12 +1868,12 @@ def copy_runtime_dlls(r, runtime_dir, install, prev_dlls=None):
     n = 0
     for dll in cur_paths:
         if not r.dry:
-            shutil.copy2(str(dll), str(Path(install) / dll.name))
+            _copy_runtime_file(dll, Path(install) / dll.name)
         n += 1
     maps = sorted(Path(runtime_dir).glob("*.map"))
     for m in maps:
         if not r.dry:
-            shutil.copy2(str(m), str(Path(install) / m.name))
+            _copy_runtime_file(m, Path(install) / m.name)
     removed = []
     for target in obsolete_runtime_dlls(install, prev_dlls, cur_lower):
         if not r.dry:
@@ -1801,6 +1945,14 @@ def install_runtime_signature(install, payload=None):
 
 def step_link_package(r, repo, install, zig, rtlib, jobs):
     started = r.step("link")
+    try:
+        return _step_link_package(r, repo, install, zig, rtlib, jobs, started)
+    except OSError as exc:
+        r.log("  installing linked files failed: %s" % exc)
+        return r.end_step("link", started, False, "installing linked files failed: %s" % exc)
+
+
+def _step_link_package(r, repo, install, zig, rtlib, jobs, started):
     exe = install / "xc3_boot.exe"
     stamp = install / "build" / "link-stamp.json"
     sig = runtime_signature(rtlib)
@@ -1822,6 +1974,9 @@ def step_link_package(r, repo, install, zig, rtlib, jobs):
             exe_current = True
     elif exe.is_file() and link_stamp_matches(stamp, sig):
         exe_current = True
+    if exe_current and not pe_imported_symbols(exe):
+        r.log("  existing boot program is incomplete; relinking the saved objects")
+        exe_current = False
     if exe_current:
         # Clear high-entropy ASLR on existing installs across upgrades without forcing a full Zig relink.
         if not r.dry and clear_high_entropy_va(exe):
@@ -1854,11 +2009,11 @@ def step_link_package(r, repo, install, zig, rtlib, jobs):
         o = obj / s.parent.name / (s.stem + ".o")
         o.parent.mkdir(parents=True, exist_ok=True)
         objs.append(o)
-        if not o.is_file() or o.stat().st_mtime < s.stat().st_mtime:
+        if not _object_ready(o) or o.stat().st_mtime_ns < s.stat().st_mtime_ns:
             todo.append((s, o))
     if todo:
         n = jobs if jobs > 0 else max(2, (os.cpu_count() or 4) - 1)
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from concurrent.futures import ThreadPoolExecutor
 
         # Precompile <nxrecomp/cxx.h> + "funcs.h" once per multi-shard module so Zig/Clang parses funcs.h once instead of 32x.
         cxx_h = inc / "nxrecomp" / "cxx.h"
@@ -1880,17 +2035,17 @@ def step_link_package(r, repo, install, zig, rtlib, jobs):
             want_hdr = '#include <nxrecomp/cxx.h>\n#include "funcs.h"\n'
             if not pch_hdr.is_file() or pch_hdr.read_text(encoding="utf-8") != want_hdr:
                 pch_hdr.write_text(want_hdr, encoding="utf-8", newline="\n")
-            deps_mtime = max(funcs_h.stat().st_mtime, cxx_mtime)
-            if pch_out.is_file() and pch_out.stat().st_mtime >= deps_mtime:
+            deps_mtime = max(funcs_h.stat().st_mtime, cxx_mtime, pch_hdr.stat().st_mtime)
+            if pch_out.is_file() and pch_out.stat().st_size and pch_out.stat().st_mtime >= deps_mtime:
                 pch_map[mod_name] = pch_out
             else:
                 pch_jobs.append((mod_name, mod_dir, pch_hdr, pch_out))
         if pch_jobs:
             def build_pch(item):
                 mod_name, mod_dir, pch_hdr, pch_out = item
-                p = subprocess.run(flags + ["-I" + str(inc), "-I" + str(mod_dir), "-x", "c++-header", str(pch_hdr), "-o", str(pch_out)],
-                                   cwd=str(repo), capture_output=True, text=True, errors="replace")
-                return mod_name, pch_out, p.returncode
+                rc, _ = _compile_to_file(flags + ["-I" + str(inc), "-I" + str(mod_dir),
+                                                    "-x", "c++-header", str(pch_hdr)], pch_out, repo, obj=False)
+                return mod_name, pch_out, rc
             with ThreadPoolExecutor(max_workers=min(n, len(pch_jobs))) as ex:
                 for mod_name, pch_out, rc in ex.map(build_pch, pch_jobs):
                     if rc == 0 and pch_out.is_file():
@@ -1901,23 +2056,9 @@ def step_link_package(r, repo, install, zig, rtlib, jobs):
         r.log("  compiling %d of %d file(s), %d at a time%s"
               % (len(todo), len(srcs), n, " (%d module PCH)" % len(pch_map) if pch_map else ""))
 
-        def build(item):
-            s, o = item
-            extra = ["-include-pch", str(pch_map[s.parent.name])] if (s.name.startswith("c_") and s.parent.name in pch_map) else []
-            p = subprocess.run(flags + extra + ["-I" + str(inc), "-I" + str(s.parent), "-c", str(s), "-o" + str(o)],
-                               cwd=str(repo), capture_output=True, text=True, errors="replace")
-            return s, p.returncode, (p.stderr or "")[-400:]
-
-        done = 0
-        with ThreadPoolExecutor(max_workers=n) as ex:
-            futures = [ex.submit(build, t) for t in todo]
-            for f in as_completed(futures):
-                s, rc, err = f.result()
-                done += 1
-                r.note_progress("compile %d/%d" % (done, len(todo)), 100.0 * done / len(todo))
-                if rc != 0:
-                    r.log("  %s failed: %s" % (s.name, err.strip()[:300]))
-                    return r.end_step("link", started, False, "compiling %s failed" % s.name)
+        failure = _compile_pending(r, todo, flags, inc, repo, pch_map, n)
+        if failure:
+            return r.end_step("link", started, False, failure)
         r.log("  compiled %d file(s)" % len(todo))
     rsp = obj / "objects.rsp"
     if not r.dry:
@@ -1926,11 +2067,10 @@ def step_link_package(r, repo, install, zig, rtlib, jobs):
     # Skip generating xc3_boot.pdb (469 MB) since sweep_leftovers deletes it right after link.
     argv = ([str(zig), "c++", "-target", "x86_64-windows-gnu", "-O1", "-w", "-fno-exceptions", "-fno-rtti",
              "-Wl,--strip-debug", "-DXC3_MODULES_7", "@" + str(rsp), str(stub),
-             "-I" + str(inc), "-I" + str(stub.parent), str(rtlib), "-o", str(exe)])
-    if r.run(argv) != 0:
-        return r.end_step("link", started, False, "the exe did not link")
-    if not r.dry and exe.is_file() and clear_high_entropy_va(exe):
-        r.log("  patched %s: cleared HIGH_ENTROPY_VA" % exe.name)
+             "-I" + str(inc), "-I" + str(stub.parent), str(rtlib)])
+    failure = _link_to_staging(r, argv, exe)
+    if failure:
+        return r.end_step("link", started, False, failure)
     copy_runtime_dlls(r, rtlib.parent, install, prev_dlls=manifest.get("runtime_dlls"))
     finalize_m3_state(r, install)
     manifest["runtime_dlls"] = [dll.name for dll in sorted(Path(rtlib.parent).glob("*.dll"))]
