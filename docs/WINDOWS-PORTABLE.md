@@ -25,6 +25,20 @@ Get-Content -LiteralPath .\setup\status.json -Raw | ConvertFrom-Json | Select-Ob
 Get-Content -LiteralPath .\setup.log -Tail 30
 ```
 
+When **Link the game** stops, keep the installation in place. The stage includes C++ compilation as well as
+the final link. Exit code 1 alone does not identify the cause. Run the following with the updated checker.
+If using an older test ZIP, download the checker separately and point `-Run` at the existing isolated test root.
+
+```powershell
+pwsh -NoProfile -File .\Get-XC3Evidence.ps1 -Run 'F:\XC3Test\XC3-Test-<commit>' -LinkOnly
+```
+
+This read-only mode also accepts a renamed directory when the isolation, payload and source markers match.
+It reports the latest attempt and the previous recorded failure separately for the launcher and engine logs.
+Only share the one-line JSON if needed. The category is a diagnostic hint. Missing entries and `Incomplete`
+can indicate an active run or an interruption before status reporting. Do not restart a running setup.
+For a confirmed memory error, try lowering parallel build jobs to 2 in the launcher before resuming.
+
 Also inspect `setup/setup.log`, `setup/prefill.log` and `work/logs` locally when present. Keep archives, title data,
 generated code, caches, keys, saves and raw logs off GitHub and cloud services. The package omits the optional pipeline
 seed. Driver caches and title-specific results are produced on the local machine. Initial play may have additional stalls.

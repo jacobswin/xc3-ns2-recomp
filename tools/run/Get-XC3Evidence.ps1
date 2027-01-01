@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Read-only, local diagnostic summary. Does not run the game, open saves or emit raw log lines.
 [CmdletBinding()]
-param([string]$Run=$PSScriptRoot)
+param([string]$Run=$PSScriptRoot, [switch]$LinkOnly)
 $ErrorActionPreference = 'Stop'
 $root = Get-Item -LiteralPath $Run
-if (!$root.PSIsContainer -or $root.Name -notmatch '^XC3-Test-[a-f0-9]{7}$') {
+if (!$root.PSIsContainer -or !$root.Parent -or (!$LinkOnly -and $root.Name -notmatch '^XC3-Test-[a-f0-9]{7}$')) {
     throw 'Run this checker only on the fresh XC3-Test-<commit> folder from the validation package.'
 }
 foreach ($dir in $root, $root.Parent) {
@@ -30,9 +30,94 @@ if (!$marker -or $marker.PSIsContainer) { throw 'Missing xc3-isolated.flag. Refu
 $payload = Find-LocalItem 'app/.payload'
 if (!$payload -or $payload.PSIsContainer -or $payload.Length -gt 4096) { throw 'The package marker is missing or invalid.' }
 $build = Get-Content -LiteralPath $payload.FullName -Raw -Encoding utf8 | ConvertFrom-Json
-if ($build.commit -notmatch '^[a-f0-9]{40}$' -or
-    $root.Name -ne ('XC3-Test-' + $build.commit.Substring(0, 7)) -or $build.from -ne 'validation') {
+if ($build.commit -isnot [string] -or $build.commit -notmatch '^[a-f0-9]{40}$' -or $build.from -ne 'validation' -or
+    (($root.Name -match '^XC3-Test-' -or !$LinkOnly) -and $root.Name -ne ('XC3-Test-' + $build.commit.Substring(0, 7)))) {
     throw 'This checker belongs to a different Windows validation build.'
+}
+# A failed installer can be in a renamed test directory. Require the original source
+# marker as well as the isolation and payload markers in this limited mode.
+if ($LinkOnly) {
+    $source = Find-LocalItem 'SOURCE.txt'
+    if (!$source -or $source.PSIsContainer -or $source.Length -gt 4096 -or
+        (Get-Content -LiteralPath $source.FullName -TotalCount 1) -ne
+        "Windows x64 test build from https://github.com/jacobswin/xc3-ns2-recomp/tree/$($build.commit)") {
+        throw 'Expected a matching Windows validation SOURCE.txt.'
+    }
+    # Both logs are append-only. A later attempt must not inherit an earlier failure.
+    $rules = [ordered]@{
+        Memory = 'out of memory|OutOfMemory|bad_alloc|MemoryError|not enough (?:memory|storage)|paging file|commitment limit|cannot allocate memory|页面文件太小'
+        Disk = 'NoSpaceLeft|no space left|disk (?:is )?full|磁盘空间不足'
+        Access = 'access (?:is )?denied|AccessDenied|PermissionError|permission denied|sharing violation|used by another process|拒绝访问|另一个程序正在使用'
+        PathLength = 'NameTooLong|filename or extension is too long|path too long'
+        PrecompiledHeader = 'invalid (?:precompiled header|PCH)|PCH file|precompiled header (?:file |was )'
+        MissingInput = 'FileNotFound|no such file|file not found|cannot find the (?:path|file)|unable to find library|找不到指定'
+        MissingSymbol = 'undefined (?:reference|symbol)|unresolved external|LNK20(?:01|19)'
+        DuplicateSymbol = 'duplicate symbol|multiple definition|LNK2005'
+        ObjectFormat = 'invalid object|not a valid object|malformed (?:object|file)|unknown file type'
+        CompilerCrash = 'compiler crash|segmentation fault|LLVM ERROR|internal compiler error|stack overflow'
+    }
+    function Read-LinkAttempt([string]$Relative) {
+        $file = Find-LocalItem $Relative
+        if (!$file -or $file.PSIsContainer) { return }
+        $attempt = $null
+        $lastFailure = $null
+        foreach ($line in [IO.File]::ReadLines($file.FullName)) {
+            if ($line -match '^(?:--- setup:|\[\d\d:\d\d:\d\d\]\s+STEP: doctor\s*$)') {
+                if ($attempt -and $attempt.Result -eq 'Failed') { $lastFailure = $attempt }
+                $attempt = $null
+                continue
+            }
+            if ($line -match '^\[\d\d:\d\d:\d\d\]\s+STEP: link\s*$') {
+                $attempt = [ordered]@{Stage='Prepare'; Result='Incomplete'; Jobs=$null; PCH=$null; Cause='Unknown'; WinError=$null; Exit=$null}
+                continue
+            }
+            if (!$attempt) { continue }
+            if ($line -match '^\[\d\d:\d\d:\d\d\]\s+STEP: link (done|FAILED)\b') {
+                $attempt.Result = if ($Matches[1] -eq 'done') { 'Done' } else { 'Failed' }
+                if ($line -match 'compiling .* failed') { $attempt.Stage = 'Compile' }
+                if ($line -match 'the exe did not link') { $attempt.Stage = 'Link' }
+                continue
+            }
+            if ($line -match '^error: Setting up\.\.\. failed \(exit code: (-?\d{1,10})\)') {
+                if ($attempt.Result -eq 'Incomplete') { $attempt.Result = 'Failed' }
+                $attempt.SetupExit = [long]$Matches[1]
+                continue
+            }
+            if ($attempt.Result -ne 'Incomplete') { continue }
+            if ($line -match 'compiling \d+ of \d+ file\(s\), (\d{1,6}) at a time(?: \((\d+) module PCH\))?') {
+                $attempt.Stage = 'Compile'
+                $attempt.Jobs = [int]$Matches[1]
+                $attempt.PCH = [int]$Matches[2]
+            }
+            if ($line -match '\$\s+.*zig(?:\.exe)? c\+\+ .*objects\.rsp') { $attempt.Stage = 'Link'; continue }
+            if ($line -match '(?:command exited |exit code: )(-?\d{1,10})\b') { $attempt.Exit = [long]$Matches[1] }
+            if ($line -match '\[WinError (\d{1,6})\]') {
+                $attempt.WinError = [int]$Matches[1]
+                switch ($attempt.WinError) {
+                    { $_ -in 8,14,1455 } { $attempt.Cause = 'Memory' }
+                    { $_ -in 2,3 } { $attempt.Cause = 'MissingInput' }
+                    { $_ -in 5,32 } { $attempt.Cause = 'Access' }
+                    112 { $attempt.Cause = 'Disk' }
+                    206 { $attempt.Cause = 'PathLength' }
+                }
+            }
+            if ($attempt.Cause -eq 'Unknown') {
+                foreach ($key in $rules.Keys) {
+                    if ($line -match $rules[$key]) { $attempt.Cause = $key; break }
+                }
+            }
+        }
+        return [ordered]@{ Current=$attempt; PreviousFailure=$lastFailure }
+    }
+    [ordered]@{
+        Build=$build.commit.Substring(0,7)
+        LauncherLog=(Read-LinkAttempt 'setup.log')
+        EngineLog=(Read-LinkAttempt 'setup/setup.log')
+        Zig=(Test-NonemptyFile 'app/tools/build/zig/zig.exe')
+        ImportLibrary=(Test-NonemptyFile 'app/runtime/xc3_rt.lib')
+        BootExe=(Test-NonemptyFile 'xc3_boot.exe')
+    } | ConvertTo-Json -Depth 3 -Compress
+    return
 }
 # Restrict results to known codes. Neither paths nor arbitrary config values leave these helpers.
 function Get-DisplayChoice([string]$Value) {
