@@ -175,7 +175,7 @@ NXTEST(misc_aoc_explicit_list_filters_only_the_legacy_upgrade) {
     }
     {
         std::ofstream indices(dir / "indices.txt");
-        indices << "1\\n98\\n99\\n";
+        for (const int id : {1, 98, 99}) indices << id << std::endl;
         REQUIRE(indices.good());
     }
     config_set("aoc", "dir", dir.string().c_str());
