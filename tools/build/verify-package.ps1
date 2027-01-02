@@ -141,7 +141,7 @@ if ($Mode -in @('package', 'portable')) {
 }
 Need (P (Join-Path 'engine' 'xc3_setup.py'))
 if ($Mode -eq 'portable') {
-    foreach ($rel in 'xc3-isolated.flag', 'SHA256SUMS', 'app\.payload', 'SOURCE.txt', 'Get-XC3Evidence.ps1') { Need $rel }
+    foreach ($rel in 'xc3-isolated.flag', 'SHA256SUMS', 'app\.payload', 'SOURCE.txt', 'Get-XC3Evidence.ps1', 'Update-XC3.ps1', 'app\engine\portable_download.py', 'app\engine\portable_update.py') { Need $rel }
     foreach ($rel in 'runtime\xc3_rt.lib', 'engine\nxrt.ini.in', 'tools\python\python.exe', 'tools\build\zig\zig.exe',
                      'tools\spirv-val\spirv-val.exe', 'tools\spirv_harness\spirv_harness.exe', 'tools\spirv_harness\coreclr.dll',
                      'tools\analysis\nup_extract.py', 'tools\shader-cache\build_cache.py', 'tools\shader-cache\extract_xc3.py',

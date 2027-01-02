@@ -16,6 +16,51 @@ let portableMessage = '';
 const pref = 'xc3.checkLauncher';
 const enabled = () => localStorage.getItem(pref) !== 'off';
 
+const autoPortable = 'xc3.portableDownload';
+const downloadEnabled = () => localStorage.getItem(autoPortable) === 'on';
+let transferring = false;
+let cancelling = false;
+let transfer = null;
+let paintProgress;
+
+export function downloadProgress(event) {
+  if (!transferring) return;
+  transfer = event;
+  paintProgress?.();
+}
+
+async function download() {
+  if (busy || !latest) return;
+  busy = transferring = true;
+  cancelling = false;
+  transfer = plan = archiveView = null;
+  portableMessage = '';
+  notify?.();
+  try {
+    plan = await api('portable_download', {selected:latest});
+    const text = portableText(getLang());
+    portableMessage = plan.cached ? text.cached : text.ready;
+    toast(portableMessage, 'ok');
+  } catch(e) {
+    portableMessage = errText(e);
+  } finally {
+    busy = transferring = cancelling = false;
+    notify?.();
+  }
+}
+
+async function cancelDownload() {
+  if (!transferring || cancelling) return;
+  cancelling = true;
+  notify?.();
+  try { await api('portable_cancel_download'); }
+  catch(e) {
+    cancelling = false;
+    portableMessage = errText(e);
+    notify?.();
+  }
+}
+
 async function check(selected = null) {
   if (busy) return;
   busy = true;
@@ -150,8 +195,10 @@ function portableCard() {
     summary + archiveSummary + '<p class="dim">' + esc(text.caveat) + '</p><p class="dim">' + esc(text.pending) + '</p></div>';
 }
 
-export function autoCheck() {
-  if (enabled() && /Windows/.test(navigator.userAgent)) void check();
+export async function autoCheck(isolated = false) {
+  if (!/Windows/.test(navigator.userAgent) || (isolated ? !downloadEnabled() : !enabled())) return;
+  await check();
+  if (isolated && latest && downloadEnabled()) await download();
 }
 
 export async function render(el, { isolated = false } = {}) {
@@ -159,6 +206,19 @@ export async function render(el, { isolated = false } = {}) {
   const page = document.createElement('div');
   page.className = 'page';
   el.replaceChildren(page);
+  const text = portableText(getLang());
+  paintProgress = () => {
+    if (!page.isConnected || !transferring) return;
+    const meter = page.querySelector('#portable-meter');
+    const status = page.querySelector('#portable-status');
+    if (!meter || !status) return;
+    const fraction = transfer?.total ? Math.min(1, transfer.received / transfer.total) : null;
+    if (fraction === null) meter.removeAttribute('value');
+    else meter.value = fraction;
+    const mib = n => (n / 1048576).toFixed(1);
+    status.textContent = transfer?.verifying ? text.loading : !transfer?.total ? t('update.download') :
+      Math.floor(fraction * 100) + '% · ' + mib(transfer.received) + ' / ' + mib(transfer.total) + ' MiB';
+  };
   function draw() {
     if (!page.isConnected) return;
     page.innerHTML = `<div class="hero"><h1>${esc(t('update.title'))}</h1><p class="dim">${esc(t('update.channel'))}</p></div>
@@ -167,13 +227,21 @@ export async function render(el, { isolated = false } = {}) {
         <p role="status">${esc(message())}</p>
         <div class="row wrap">
           <button class="btn ${latest ? '' : 'primary'}" id="check" ${busy?'disabled':''}>${esc(t('update.check'))}</button>
-          ${latest && isolated ? `<button class="btn primary" id="release" ${busy?'disabled':''}>GitHub · v${esc(latest)} ↗</button>` : ''}
+          ${latest && isolated ? `<button class="btn primary" id="portable-download" ${busy?'disabled':''}>${esc(text.download)} · v${esc(latest)}</button>
+            <button class="btn" id="release" ${busy?'disabled':''}>GitHub · v${esc(latest)} ↗</button>` : ''}
           ${latest && !isolated ? `<button class="btn primary" id="upgrade" ${busy?'disabled':''}>${esc(t('update.restart'))}</button>` : ''}
         </div>
-        ${isolated ? '' : `<label class="row"><input type="checkbox" id="auto" ${enabled()?'checked':''}> ${esc(t('update.auto'))}</label>`}
+        ${isolated ? `<label class="row"><input type="checkbox" id="auto-portable" ${downloadEnabled()?'checked':''}> ${esc(text.auto)}</label>
+          ${transferring ? `<div class="row wrap"><progress id="portable-meter" max="1" aria-label="${esc(text.download)}"></progress>
+            <span id="portable-status" role="status"></span>
+            <button class="btn" id="cancel-download" ${cancelling?'disabled':''}>${esc(text.cancel)}</button></div>` : ''}` : `<label class="row"><input type="checkbox" id="auto" ${enabled()?'checked':''}> ${esc(t('update.auto'))}</label>`}
       </div>
       ${isolated ? portableCard() : `<div class="card stack"><h2>${esc(t('update.before'))}</h2>
         <p>${esc(t('update.requirements'))}</p><p>${esc(t('update.scope'))}</p></div>`}`;
+    paintProgress();
+    page.querySelector('#auto-portable')?.addEventListener('change', e => localStorage.setItem(autoPortable,e.target.checked?'on':'off'));
+    page.querySelector('#portable-download')?.addEventListener('click', () => void download());
+    page.querySelector('#cancel-download')?.addEventListener('click', () => void cancelDownload());
     page.querySelector('#check').onclick = () => check();
     page.querySelector('#auto')?.addEventListener('change', e => localStorage.setItem(pref,e.target.checked?'on':'off'));
     page.querySelector('#release')?.addEventListener('click', async () => {

@@ -188,6 +188,7 @@ class Package:
             self.copy("app/runtime/" + name, OUT / "ffmpeg/bin" / name)
         self.copy("app/engine/xc3_setup.py", ROOT / "tools/setup/xc3_setup.py")
         self.copy("app/engine/portable_update.py", ROOT / "tools/setup/portable_update.py")
+        self.copy("app/engine/portable_download.py", ROOT / "tools/setup/portable_download.py")
         self.copy("Update-XC3.ps1", ROOT / "tools/run/Update-XC3.ps1")
         self.copy("INCREMENTAL-UPDATE.md", ROOT / "docs/INCREMENTAL-UPDATE.md")
         self.copy("app/engine/nxrt.ini.in", ROOT / "config/nxrt.ini.in")

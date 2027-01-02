@@ -176,7 +176,8 @@ async function boot() {
   drawShell();
   await loadWallpaper();
   // first run: no game files chosen yet
-  if (!cfg.isolated) updates.autoCheck();
+  await listen('portable-download-progress', ev => updates.downloadProgress(ev.payload));
+  void updates.autoCheck(!!cfg.isolated);
   gameRunning = (await api('game_status').catch(() => null))?.state === 'running';
   await refreshMenuPreference();
   window.addEventListener('focus', refreshMenuPreference);

@@ -2,7 +2,9 @@
 //! Portable package verification and explicit external handoff. Does not update a running launcher.
 use serde_json::{json, Value};
 use std::{fs, path::{Path, PathBuf}, process::{Command, Stdio}, sync::Mutex};
-use tauri::AppHandle;
+use std::io::{BufRead, BufReader, Write};
+use std::sync::atomic::{AtomicU8, Ordering};
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -56,6 +58,7 @@ fn output(cmd: &mut Command) -> Result<Value, String> {
 
 fn parse_asset(v: Value) -> Result<Asset, String> {
     let version = v["version"].as_str().ok_or("Invalid release version")?.to_owned();
+    version_parts(&version)?;
     let sha256 = v["sha256"].as_str().ok_or("Invalid SHA256")?.to_owned();
     let size = v["size"].as_u64().ok_or("Invalid release ZIP size")?;
     if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) ||
@@ -71,6 +74,114 @@ fn release_asset() -> Result<Asset, String> {
         "$ErrorActionPreference='Stop';\n", include_str!("portable_metadata.ps1"),
         "\ntry { Get-PortableAsset } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }")]);
     parse_asset(output(&mut cmd)?)
+}
+
+fn version_parts(label: &str) -> Result<[u32; 3], String> {
+    let mut parts = label.split('.');
+    let mut digits = [0; 3];
+    for part in &mut digits {
+        let s = parts.next().ok_or("Invalid stable version")?;
+        if s.is_empty() || (s.len() > 1 && s.starts_with('0')) || !s.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("Invalid stable version".into());
+        }
+        *part = s.parse().map_err(|_| "Invalid stable version")?;
+    }
+    if parts.next().is_some() { return Err("Invalid stable version".into()); }
+    Ok(digits)
+}
+
+fn newer_release(selected: &str, available: &str, installed: &str) -> Result<(), String> {
+    if selected != available { return Err("Release changed. Check again.".into()); }
+    let (core, candidate) = match installed.split_once("-rc.") {
+        Some((core, rc)) if !rc.starts_with('0') && rc.parse::<u32>().is_ok() => (core, true),
+        _ => (installed, false),
+    };
+    let current = version_parts(core)?;
+    let next = version_parts(available)?;
+    if next < current || (next == current && !candidate) {
+        return Err("No newer stable release.".into());
+    }
+    Ok(())
+}
+
+// Downloading only writes a verified ZIP beside the install. It cannot authorize an install.
+static DOWNLOAD: AtomicU8 = AtomicU8::new(0);
+struct DownloadGuard;
+impl Drop for DownloadGuard {
+    fn drop(&mut self) { DOWNLOAD.store(0, Ordering::SeqCst); }
+}
+
+#[tauri::command]
+pub fn portable_cancel_download() {
+    let _ = DOWNLOAD.compare_exchange(1, 2, Ordering::SeqCst, Ordering::SeqCst);
+}
+
+fn fetch_zip(app: &AppHandle, root: &Path, asset: &Asset) -> Result<(PathBuf, bool), String> {
+    let mut cmd = Command::new(root.join("app/tools/python/python.exe"));
+    hidden(&mut cmd);
+    let mut child = cmd.args(["-I", "-B", "-X", "utf8"]).arg(root.join("app/engine/portable_download.py"))
+        .arg("--install").arg(root).arg("--version").arg(&asset.version)
+        .arg("--sha256").arg(&asset.sha256).arg("--size").arg(asset.size.to_string())
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .spawn().map_err(|e| e.to_string())?;
+    let mut input = child.stdin.take().ok_or("Download unavailable")?;
+    let mut cached = None;
+    let mut failure = None;
+    let stdout = child.stdout.take().ok_or("Download unavailable")?;
+    for line in BufReader::new(stdout).lines() {
+        let Some(value) = line.ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) else { break; };
+        if let Some(error) = value["error"].as_str() {
+            failure = Some(error.to_owned());
+            break;
+        }
+        if let Some(value) = value["cached"].as_bool() {
+            cached = Some(value);
+            break;
+        }
+        let Some(received) = value["received"].as_u64() else { break; };
+        if received > asset.size || value["total"].as_u64() != Some(asset.size) { break; }
+        let _ = app.emit("portable-download-progress", json!({"received":received,"total":asset.size}));
+        let reply = if DOWNLOAD.load(Ordering::SeqCst) == 2 { "stop\n" } else { "continue\n" };
+        if input.write_all(reply.as_bytes()).is_err() { break; }
+    }
+    drop(input);
+    let status = child.wait().map_err(|e| e.to_string())?;
+    if DOWNLOAD.load(Ordering::SeqCst) == 2 { return Err("Download cancelled.".into()); }
+    if !status.success() || cached.is_none() {
+        return Err(failure.unwrap_or_else(|| "Release download failed.".into()));
+    }
+    let path = root.parent().ok_or("Missing download directory")?
+        .join(".xc3-downloads").join(&asset.sha256)
+        .join(format!("XC3-Recomp-{}-Windows-x64.zip", asset.version));
+    Ok((path, cached.unwrap_or(false)))
+}
+
+#[tauri::command]
+pub async fn portable_download(app: AppHandle, selected: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        DOWNLOAD.compare_exchange(0, 1, Ordering::SeqCst, Ordering::SeqCst)
+            .map_err(|_| "Another download is in progress.")?;
+        let _download = DownloadGuard;
+        let root = root()?;
+        {
+            let _guard = crate::idle(&app)?;
+            *PENDING.lock().map_err(|_| "Update state unavailable")? = None;
+            *ARCHIVE_PENDING.lock().map_err(|_| "Archive state unavailable")? = None;
+        }
+        let asset = release_asset()?;
+        newer_release(&selected, &asset.version, env!("CARGO_PKG_VERSION"))?;
+        let (bundle, cached) = fetch_zip(&app, &root, &asset)?;
+        // Do not block Play or Setup for the duration of a slow transfer.
+        let _guard = crate::idle(&app)?;
+        let _ = app.emit("portable-download-progress", json!({"verifying":true}));
+        let report = report(&root, Some(&bundle), Some(&asset), false)?;
+        if DOWNLOAD.load(Ordering::SeqCst) == 2 { return Err("Download cancelled.".into()); }
+        let pending = Pending { bundle: Some(bundle), asset: Some(asset), report };
+        let mut response = preview_result(&pending);
+        response["cached"] = json!(cached);
+        *PENDING.lock().map_err(|_| "Update state unavailable")? = Some(pending);
+        Ok(response)
+    }).await.map_err(|e| e.to_string())?
 }
 
 fn report(root: &Path, bundle: Option<&Path>, asset: Option<&Asset>, bridge: bool) -> Result<Value, String> {
@@ -168,7 +279,6 @@ pub async fn portable_handoff(app: AppHandle, rollback: bool) -> Result<String, 
             return Err("Invalid handoff location.".into());
         }
         let script = bridge.join("portable_handoff.ps1");
-        use std::io::Write;
         fs::OpenOptions::new().create_new(true).write(true).open(&script).map_err(|e| e.to_string())?
             .write_all(include_bytes!("portable_handoff.ps1")).map_err(|e| e.to_string())?;
         let mut cmd = Command::new(pwsh()?);
@@ -246,6 +356,17 @@ mod tests {
         let digest = "a".repeat(64);
         assert!(parse_asset(json!({"version":"0.2.0","sha256":digest,"size":0})).is_err());
         assert!(parse_asset(json!({"version":"0.2.0","sha256":"a".repeat(64),"size":1})).is_ok());
+    }
+    #[test]
+    fn only_use_the_selected_newer_stable_including_the_matching_final() {
+        for v in ["0.2.0-rc.1", "../2.3", "0.02.0", "1.2.3.4", "1.2.+3", "0.2.0/"] {
+            assert!(version_parts(v).is_err(), "{v}");
+        }
+        assert!(newer_release("0.1.0", "0.1.0", "0.1.0-rc.1").is_ok());
+        assert!(newer_release("0.10.0", "0.10.0", "0.9.0").is_ok());
+        assert!(newer_release("0.2.0", "0.2.1", "0.1.0").is_err());
+        assert!(newer_release("0.1.0", "0.1.0", "0.1.0").is_err());
+        assert!(newer_release("0.1.0", "0.1.0", "0.2.0-rc.1").is_err());
     }
     #[test]
     fn extracts_bridge_without_changing_preview_comparison() {

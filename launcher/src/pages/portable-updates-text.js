@@ -2,7 +2,12 @@
 // New portable workflow strings are isolated from the existing translation tables.
 export const portableText = lang => /^zh/.test(lang) ? {
   title: '便携包增量升级',
-  note: '选取官方稳定版 ZIP；从 GitHub 核验 SHA-256 和版本。先预览，不写入安装目录。',
+  note: '可直接下载稳定版，或选择已下载的官方 ZIP。校验通过后先预览，再确认安装。',
+  download: '下载并预览',
+  auto: '启动时自动检查并下载新版，安装前先确认',
+  cancel: '取消下载',
+  cached: '已复用本机校验通过的 ZIP，请查看更改。',
+  ready: '更新包已下载并校验，请查看更改。',
   choose: '选择 ZIP 并预览',
   rollback: '预览事务回滚',
   archive: '已验收当前版本，归档上一交易备份',
@@ -28,7 +33,12 @@ export const portableText = lang => /^zh/.test(lang) ? {
   pending: '交易备份将保留；验收后可在本页归档已完成交易，再开始下一次升级。'
 } : {
   title: 'Incremental portable package',
-  note: 'Select an official stable ZIP and verify its SHA-256 and version against GitHub. Preview is read-only.',
+  note: 'Download the stable release here or select an official ZIP. Review the verified changes before installing.',
+  download: 'Download and preview',
+  auto: 'Check and download at startup. Ask before installing.',
+  cancel: 'Cancel download',
+  cached: 'Verified the cached ZIP. Review the changes.',
+  ready: 'Downloaded and verified. Review the changes.',
   choose: 'Choose ZIP and preview',
   rollback: 'Preview transaction rollback',
   archive: 'Accept current version and archive previous transaction',

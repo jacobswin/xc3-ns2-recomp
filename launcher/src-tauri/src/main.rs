@@ -1281,6 +1281,7 @@ fn main() {
         .on_window_event(|window, event| {
             // closing the window pauses a running setup rather than leaving its compilers behind
             if let tauri::WindowEvent::Destroyed = event {
+                portable_update::portable_cancel_download();
                 let st = window.state::<Arc<setup::Shared>>();
                 st.cancel.store(true, Ordering::SeqCst);
                 setup::kill_tree(st.pid.load(Ordering::SeqCst));
@@ -1292,6 +1293,8 @@ fn main() {
             manage_library,
             updater::launcher_update,
             updater::open_stable_release,
+            portable_update::portable_download,
+            portable_update::portable_cancel_download,
             portable_update::portable_preview,
             portable_update::portable_handoff,
             portable_update::portable_archive_preview,

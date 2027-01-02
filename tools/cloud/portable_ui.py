@@ -14,6 +14,13 @@ window.__TAURI_INTERNALS__.invoke = async (cmd,args) => {
   switch(cmd) {
     case 'plugin:app|version': return window.version;
     case 'open_stable_release': log(cmd); return;
+    case 'portable_download':
+      log(cmd,args.selected);
+      if(window.pauseDownload) await new Promise((_,reject) => window.stopTransfer=reject);
+      return {bundle:'official.zip',sha256:'a'.repeat(64),cached:window.cached,rollback:false,
+              report:{old:window.version,new:args.selected,added:0,replaced:1,removed:0,changes:[{name:'xc3-launcher.exe',old:'a',new:'b'}]}};
+    case 'portable_cancel_download': log(cmd); window.stopTransfer('Download cancelled.'); return;
+    case 'portable_handoff': throw Error('unexpected automatic installation');
     case 'get_config': return {lang:"en", dump_dir:window.mode==="failed-link"?"imported":"", isolated:true, game_dir:"", repo_dir:"", jobs:0};
     case 'get_overview': return {repo_ok:true, exe:'mock'};
     case 'setup_status':
@@ -96,15 +103,37 @@ def test(browser, mode):
         expect(page.locator(".build-tag code")).to_have_text(revision[:7])
     assert page.evaluate("window.updateRequests") == []
     if mode == "cancel":
-        page.evaluate("window.release = '0.1.1'")
+        page.evaluate("window.release = '0.3.0'")
         page.click("[data-page=updates]")
         expect(page.locator("#auto")).to_have_count(0)
         page.click("#check")
-        expect(page.locator("#release")).to_contain_text("v0.1.1")
+        expect(page.locator("#release")).to_contain_text("v0.3.0")
         expect(page.locator("#upgrade")).to_have_count(0)
         page.click("#release")
         assert page.evaluate("window.calls.at(-1)") == ["open_stable_release"]
         assert page.evaluate("window.updateRequests") == [None]
+        expect(page.locator("#auto-portable")).not_to_be_checked()
+        page.evaluate("window.pauseDownload=true")
+        page.click("#portable-download")
+        expect(page.locator("#portable-meter")).to_be_visible()
+        page.click("#cancel-download")
+        expect(page.locator("#view")).to_contain_text("Download cancelled.")
+        expect(page.locator("#portable-confirm")).to_have_count(0)
+        page.evaluate("window.pauseDownload=false")
+        page.click("#portable-download")
+        expect(page.locator("#portable-confirm")).to_be_enabled()
+        expect(page.locator("#view")).to_contain_text("Downloaded and verified")
+        assert page.evaluate("window.calls.at(-1)") == ["portable_download", "0.3.0"]
+        page.check("#auto-portable")
+        page.add_init_script("""Object.defineProperty(navigator,'userAgent',{value:'Windows'});
+                               window.release='0.3.0';window.cached=true;""")
+        page.reload()
+        page.wait_for_function("window.calls.some(e=>e[0]==='portable_download')")
+        page.click("[data-page=updates]")
+        expect(page.locator("#view")).to_contain_text("Verified the cached ZIP")
+        expect(page.locator("#portable-confirm")).to_be_enabled()
+        assert page.evaluate("window.updateRequests") == [None]
+        assert page.evaluate("window.calls.filter(e=>e[0].startsWith('portable_'))") == [["portable_download", "0.3.0"]]
     assert not errors, errors
     page.close()
     print("PASS", mode)
