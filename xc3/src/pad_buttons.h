@@ -50,4 +50,21 @@ struct PadButtons {
         return buttons;
     }
 };
+// Menu commands are physical positions, never the game's explicit remaps.
+inline bool menu_south_confirms(int choice, bool switch_pad) {
+    return choice == 0 || (choice != 1 && !switch_pad);
+}
+inline bool game_south_confirms(int choice, bool switch_style, bool ps_style) {
+    return !switch_style && (choice == 0 || (choice != 1 && !ps_style));
+}
+struct MenuCapture {
+    bool held = false;
+    // The close/open transition is asynchronous. Until every held pad input is
+    // released, do not let a different game mapping replay it into the guest.
+    bool block(bool capture, bool neutral) {
+        if (capture) held = true;
+        if (held && neutral && !capture) held = false;
+        return held;
+    }
+};
 }  // namespace xc3

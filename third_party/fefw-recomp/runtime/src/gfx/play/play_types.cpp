@@ -116,7 +116,7 @@ bool parse_prompt_style(const std::string& s, PromptStyle* out) {
 }
 
 namespace {
-const char* const kConfirmNames[] = {"south", "east"};
+const char* const kConfirmNames[] = {"south", "east", "auto"};
 static_assert(sizeof(kConfirmNames) / sizeof(kConfirmNames[0]) == kConfirmButtonCount, "one name per ConfirmButton");
 
 // Every spelling parse_confirm_button accepts: the position, and the face button a player would name instead (South is the Xbox A, the
@@ -128,7 +128,7 @@ struct ConfirmAlias {
 const ConfirmAlias kConfirmAliases[] = {
     {"south", ConfirmButton::South}, {"bottom", ConfirmButton::South}, {"a", ConfirmButton::South}, {"cross", ConfirmButton::South},
     {"x", ConfirmButton::South},     {"east", ConfirmButton::East},    {"right", ConfirmButton::East}, {"b", ConfirmButton::East},
-    {"circle", ConfirmButton::East}, {"o", ConfirmButton::East},
+    {"circle", ConfirmButton::East}, {"o", ConfirmButton::East}, {"auto", ConfirmButton::Auto},
 };
 }  // namespace
 

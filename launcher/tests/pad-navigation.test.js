@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {navigationReader} from '../src/pad-navigation.js';
+import {navigationReader, menuButtons, confirmPreference} from '../src/pad-navigation.js';
 
 const pad = (index = 0, id = 'Xbox', ...down) => ({
   index, id, connected:true, mapping:'standard', axes:[0,0],
@@ -67,4 +67,20 @@ test('stick hysteresis and vertical repeat never repeat a setting or tab change'
     assert.equal(read([held],1000*button).command,command);
     if (button !== 12 && button !== 13) assert.equal(read([held],1000*button+900).command,undefined);
   }
+});
+
+test('shared menu preference accepts legacy aliases and changes only new input edges', () => {
+  let pref = 'auto';
+  const read = navigationReader(() => pref);
+  enter(read,'DualSense');
+  assert.equal(read([pad(0,'DualSense',0)],30).command,'confirm');
+  pref = 'circle';
+  assert.equal(read([pad(0,'DualSense',0)],40).command,undefined);
+  read([pad(0,'DualSense')],50);
+  assert.equal(read([pad(0,'DualSense',0)],60).command,'back');
+  assert.equal(read([pad(0,'DualSense',1)],70).command,'confirm');
+  assert.deepEqual(menuButtons('Switch Pro','auto'),{confirm:1,back:0});
+  assert.deepEqual(menuButtons('Xbox','auto'),{confirm:0,back:1});
+  assert.equal(confirmPreference('CROSS'),'south');
+  assert.equal(confirmPreference('broken'),'auto');
 });

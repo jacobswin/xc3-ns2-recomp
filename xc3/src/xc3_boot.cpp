@@ -801,7 +801,8 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
     const nxrt::play::LivePadConfig pcfg = nxrt::play::live_pad_config();
 
     int px = 0, py = 0, prx = 0, pry = 0;
-    uint64_t pb = 0;
+    uint64_t pb = 0, menu_buttons = 0;
+    auto menu_pad_kind = nxrt::input::PadKind::Other;
     uint8_t phys_face = 0;   // physical face positions: bit0=south(Xbox A/Sw B), bit1=east(Xbox B/Sw A), bit2=west(Xbox X/Sw Y), bit3=north(Xbox Y/Sw X)
     uint32_t raw_buttons = 0;   // the SDL button mask as the pads report it (XC3_PAD_DEBUG)
     uint32_t raw_unmapped = 0;  // the device's own mask, before SDL's gamepad mapping
@@ -823,7 +824,8 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
             if (nxrt::platform::gamepad_poll(list[i].id, &states[i]))
                 samples[i] = xc3::sample_pad(list[i].id, states[i], pcfg.stick_deadzone, pcfg.right_deadzone);
         }
-        xc3::prompts::note_pad_id(selector.update(samples));
+        const uint32_t active_pad = selector.update(samples);
+        xc3::prompts::note_pad_id(active_pad);
         const bool confirm_swap = xc3::prompts::swap_confirm_active();
         static xc3::PadButtons mapped;
         uint32_t held = 0;
@@ -847,6 +849,24 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
         }
         phys_face = static_cast<uint8_t>(held & 15u);
         pb = mapped.map(held, confirm_swap, nxrt::play::live_pad_remap().buttons);
+        for (size_t i = 0; i < n; ++i)
+            if (list[i].id == active_pad) {
+                menu_pad_kind = list[i].kind;
+                // Match the prompt resolver's fallback for a Nintendo pad SDL
+                // identified as Other. Do not use potentially overridden glyph style.
+                if (menu_pad_kind == nxrt::input::PadKind::Other &&
+                    (std::strstr(list[i].name, "Joy-Con") || std::strstr(list[i].name, "Pro Controller")))
+                    menu_pad_kind = nxrt::input::PadKind::Switch;
+            }
+        static xc3::PadButtons menu_mapped;
+        nxrt::play::PadSettings menu_defaults;
+        const bool switch_pad = menu_pad_kind == nxrt::input::PadKind::Switch;
+        // Changing confirm/cancel must not change the other menu controls.
+        for (auto src : {nxrt::play::PadSrc::West, nxrt::play::PadSrc::North})
+            menu_defaults.remap[static_cast<int>(src)] = nxrt::play::pad_default_buttons(src, !switch_pad);
+        menu_buttons = menu_mapped.map(held,
+            xc3::menu_south_confirms(nxrt::play::live_menu_confirm(), switch_pad),
+            menu_defaults.remap);
 
         // What the pad reports, before anything is applied: the F1 calibration shows it and stores the rest position.
         nxrt::play::publish_raw_left_stick(static_cast<float>(px) / 32767.0f, static_cast<float>(py) / 32767.0f);
@@ -1019,8 +1039,11 @@ void LiveInput::live(nxrt::hid::InputSnapshot &out) {
             NXLOG_I("party", "LB+face chord: cycle mode %d requested", static_cast<int>(trig));
         }
     }
-    const uint64_t menu_mask = nxrt::play::note_external_pad(b_all, sx, sy, rx, ry) | nav_pad_mask | leader_chord.pad_mask;
-    if (menu_blocked) return;
+    const uint64_t captured = nxrt::play::note_external_pad(b_all, sx, sy, rx, ry, menu_buttons, static_cast<int>(menu_pad_kind));
+    const uint64_t menu_mask = nav_pad_mask | leader_chord.pad_mask;
+    static xc3::MenuCapture menu_capture;
+    if (menu_capture.block(menu_blocked || captured != 0,
+                           menu_buttons == 0 && sx == 0 && sy == 0 && rx == 0 && ry == 0)) return;
     const uint64_t b = (b_all & ~menu_mask) | nav_pad_inject;
     if (!b && !sx && !sy && !rx && !ry) return;
     // player 1 and the handheld entry the service also fills (XC3 asks for both)

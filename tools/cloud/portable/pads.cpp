@@ -62,4 +62,20 @@ int main() {
     CHECK(mapped.map(3,false,config.remap) == btn(kBtnB));
     CHECK(mapped.map(0,false,config.remap) == 0);
     CHECK(mapped.map(3,true,config.remap) == (btn(kBtnX) | btn(kBtnL)));
+    // Physical confirm policy and independent menu/game masks.
+    CHECK(xc3::menu_south_confirms(2,false));
+    CHECK(!xc3::menu_south_confirms(2,true));
+    CHECK(!xc3::game_south_confirms(2,false,true));
+    CHECK(xc3::game_south_confirms(2,false,false));
+    CHECK(!xc3::game_south_confirms(2,true,false));
+    CHECK(xc3::game_south_confirms(0,false,true)); // legacy explicit south
+    CHECK(!xc3::game_south_confirms(1,false,false));
+    CHECK(!xc3::menu_south_confirms(1,false));
+    CHECK(xc3::menu_south_confirms(0,true));
+    xc3::MenuCapture capture;
+    CHECK(!capture.block(false,false));
+    CHECK(capture.block(true,false));
+    CHECK(capture.block(false,false)); // hold closing press
+    CHECK(!capture.block(false,true));
+    CHECK(!capture.block(false,false)); // next press works
 }

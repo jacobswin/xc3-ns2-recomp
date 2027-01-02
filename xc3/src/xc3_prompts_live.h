@@ -12,6 +12,7 @@
 // of its first 4096 bytes of tiled storage (no game data shipped). Original Switch BC7 blocks are snapshotted across
 // all mip levels before patching so F1 Settings -> Controls -> Controller / Prompts hot-swaps cleanly at runtime.
 #pragma once
+#include "pad_buttons.h"
 
 #include <algorithm>
 #include <array>
@@ -348,10 +349,9 @@ inline Style resolve_style(const nxrt::play::LivePadConfig &pcfg) {
 // True when a Xbox / PlayStation pad confirms with its bottom button ([prompts] confirm = south): the pad's labels then match the game's
 // letters. The pad mapping in xc3_boot.cpp and the icons below read this one answer. A Switch pad keeps the console's diamond.
 inline bool confirm_swap(const nxrt::play::LivePadConfig &pcfg) {
-    if (pcfg.prompt_confirm != 0) return false;
-    if (pcfg.prompt_style == 0) return false;
-    if (pcfg.prompt_style == 1 || pcfg.prompt_style == 2 || pcfg.prompt_style == 3) return true;
-    return resolve_style(pcfg) != kStyleSwitch;
+    const Style style = resolve_style(pcfg);
+    const bool switch_style = pcfg.prompt_style == 3 ? false : style == kStyleSwitch;
+    return xc3::game_south_confirms(pcfg.prompt_confirm, switch_style, style == kStylePlayStation);
 }
 
 inline const char *style_name(Style s) {

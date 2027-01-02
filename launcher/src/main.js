@@ -38,6 +38,14 @@ let cfg = { dump_dir: '' };
 const view = document.getElementById('view');
 let current = null;
 let gameRunning = false;
+let menuPreference = 'auto', menuPreferenceEpoch = 0;
+async function refreshMenuPreference() {
+  const revision = ++menuPreferenceEpoch;
+  try {
+    const data = await api('read_settings');
+    if (revision === menuPreferenceEpoch) menuPreference = data.controls?.['prompts.menu_confirm'] ?? 'auto';
+  } catch { /* Keep the last preference on a transient read error. */ }
+}
 let statusHandler = null;
 let setupHandler = null;
 let logHandler = null;
@@ -144,6 +152,7 @@ async function go(page, opts = {}) {
 async function boot() {
   await listen('game-status', (ev) => {
     gameRunning = ev.payload.state === 'running';
+    if (!gameRunning) void refreshMenuPreference();
     updateStatus();
     statusHandler?.(ev.payload);
   });
@@ -166,7 +175,10 @@ async function boot() {
   // first run: no game files chosen yet
   if (!cfg.isolated) updates.autoCheck();
   gameRunning = (await api('game_status').catch(() => null))?.state === 'running';
-  startNavigation(go, () => gameRunning);
+  await refreshMenuPreference();
+  window.addEventListener('focus', refreshMenuPreference);
+  window.addEventListener('controls-saved', refreshMenuPreference);
+  startNavigation(go, () => gameRunning, () => menuPreference);
   go(cfg.dump_dir ? 'play' : 'setup', { firstRun: !cfg.dump_dir });
 }
 

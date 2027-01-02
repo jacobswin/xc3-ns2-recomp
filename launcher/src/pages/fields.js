@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { builtins } from '../i18n.js';
+import { confirmPreference } from '../pad-navigation.js';
 
 function menuPreference(value) {
   const code = String(value).trim().toLowerCase().replaceAll('_','-');
@@ -51,6 +52,10 @@ export const extraSections = [
   ]},
   {title:'Controls',icon:'gamepad-2',file:'controls',fields:[
     select('prompts','style','Button icons','auto switch xbox playstation keyboard'),
+    {...field('prompts','menu_confirm','Menu confirm (Launcher / F1)','auto','select'), normalize:confirmPreference,
+     options:[['auto','Auto (Cross / A / Switch A)'],['south','South (Cross / Xbox A / Switch B)'],['east','East (Circle / Xbox B / Switch A)']]},
+    {...field('prompts','confirm','Game confirm','auto','select'), normalize:confirmPreference,
+     options:[['auto','Auto (Circle / Xbox A / Switch A)'],['south','South (Cross / Xbox A / Switch unchanged)'],['east','East (Circle / Xbox B / Switch unchanged)']]},
     range('pad','deadzone','Left stick dead zone','0.10',50),
     range('pad','right_deadzone','Right stick dead zone','0.10',50),
     toggle('pad','invert_y','Invert right stick'),

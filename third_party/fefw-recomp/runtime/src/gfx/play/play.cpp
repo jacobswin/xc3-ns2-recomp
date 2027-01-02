@@ -289,7 +289,8 @@ struct G {
     std::atomic<uint64_t> pad_cfg_remap[kPadSrcCount]{};
     std::atomic<bool> pad_cfg_label_abxy{false};
     std::atomic<int> pad_cfg_prompt_style{static_cast<int>(PromptStyle::Auto)};
-    std::atomic<int> pad_cfg_prompt_confirm{static_cast<int>(ConfirmButton::South)};
+    std::atomic<int> pad_cfg_prompt_confirm{static_cast<int>(ConfirmButton::Auto)};
+    std::atomic<int> pad_cfg_menu_confirm{static_cast<int>(ConfirmButton::Auto)};
     std::atomic<float> pad_cfg_ls_dz{0.10f};
     std::atomic<float> pad_cfg_rs_dz{0.10f};
     std::atomic<float> pad_cfg_stick_max{1.0f};
@@ -304,6 +305,8 @@ struct G {
 
     std::atomic<bool> ext_pad_active{false};
     std::atomic<uint64_t> ext_pad_buttons{0};
+    std::atomic<uint64_t> ext_menu_buttons{0};
+    std::atomic<int> ext_menu_pad_kind{0};
     std::atomic<int> ext_pad_lx{0}, ext_pad_ly{0}, ext_pad_rx{0}, ext_pad_ry{0};
     std::atomic<uint64_t> ext_menu_mask{0};
 
@@ -985,6 +988,7 @@ void apply_pending_settings(uint64_t now) {
     publish_live_pad_config(s.pad);
     st.pad_cfg_prompt_style.store(static_cast<int>(s.prompts.style), std::memory_order_relaxed);
     st.pad_cfg_prompt_confirm.store(static_cast<int>(s.prompts.confirm), std::memory_order_relaxed);
+    st.pad_cfg_menu_confirm.store(static_cast<int>(s.prompts.menu_confirm), std::memory_order_relaxed);
     publish_live_mouse_config(s.mouse);
     apply_frame_cap(s);
     display_tuning(s.display);
@@ -1260,7 +1264,7 @@ void keyboard_service() {
         // and forward game vibration to connected SDL pads safely on the main thread.
         if (st.overlay) {
             st.overlay->set_keyboard_abxy(st.settings.pad.label_abxy);
-            const uint64_t eb = st.ext_pad_buttons.load(std::memory_order_relaxed);
+            const uint64_t eb = st.ext_menu_buttons.load(std::memory_order_relaxed);
             const int elx = st.ext_pad_lx.load(std::memory_order_relaxed);
             const int ely = st.ext_pad_ly.load(std::memory_order_relaxed);
             const uint64_t mask = st.overlay->set_menu_pad(eb, elx, ely);
@@ -1529,6 +1533,7 @@ bool load() {
     publish_live_pad_config(st.settings.pad);
     st.pad_cfg_prompt_style.store(static_cast<int>(st.settings.prompts.style), std::memory_order_relaxed);
     st.pad_cfg_prompt_confirm.store(static_cast<int>(st.settings.prompts.confirm), std::memory_order_relaxed);
+    st.pad_cfg_menu_confirm.store(static_cast<int>(st.settings.prompts.menu_confirm), std::memory_order_relaxed);
     publish_live_mouse_config(st.settings.mouse);
     extras::set_settings(st.settings.extras);
     // S38 GPU paths: the file's choice becomes [nvn] pool_mirror / pass_barriers unless mpr.ini or the environment set them. The replay
@@ -1875,15 +1880,20 @@ LivePadConfig live_pad_config() {
     return c;
 }
 
-uint64_t note_external_pad(uint64_t buttons, int lx, int ly, int rx, int ry) {
+int live_menu_confirm() { return g().pad_cfg_menu_confirm.load(std::memory_order_relaxed); }
+int live_menu_pad_kind() { return g().ext_menu_pad_kind.load(std::memory_order_relaxed); }
+
+uint64_t note_external_pad(uint64_t buttons, int lx, int ly, int rx, int ry, uint64_t menu_buttons, int menu_pad_kind) {
     G& st = g();
     st.ext_pad_buttons.store(buttons, std::memory_order_relaxed);
+    st.ext_menu_buttons.store(menu_buttons, std::memory_order_relaxed);
+    st.ext_menu_pad_kind.store(menu_pad_kind, std::memory_order_relaxed);
     st.ext_pad_lx.store(lx, std::memory_order_relaxed);
     st.ext_pad_ly.store(ly, std::memory_order_relaxed);
     st.ext_pad_rx.store(rx, std::memory_order_relaxed);
     st.ext_pad_ry.store(ry, std::memory_order_relaxed);
     st.ext_pad_active.store(true, std::memory_order_release);
-    return st.ext_menu_mask.load(std::memory_order_relaxed);
+    return st.overlay && st.overlay->menu_chord_held(menu_buttons) ? ~0ull : st.ext_menu_mask.load(std::memory_order_relaxed);
 }
 
 void frame_boundary_tick() {

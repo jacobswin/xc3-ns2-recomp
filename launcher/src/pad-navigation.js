@@ -4,7 +4,19 @@ import {t} from './i18n.js';
 
 // Only an explicit Menu/Options/+ press takes ownership. A reconnected device
 // must release any held buttons first. Never repeat a click, tab switch or edit.
-export function navigationReader() {
+// Normalise the same spellings the runtime accepts, including pre-existing INIs.
+export function confirmPreference(value) {
+  const v = String(value ?? 'auto').trim().toLowerCase();
+  if (['south','bottom','a','cross','x'].includes(v)) return 'south';
+  if (['east','right','b','circle','o'].includes(v)) return 'east';
+  return 'auto';
+}
+export function menuButtons(id, preference) {
+  const choice = confirmPreference(preference);
+  const east = choice === 'east' || (choice === 'auto' && layout(id).name === 'Nintendo Switch');
+  return {confirm: east ? 1 : 0, back: east ? 0 : 1};
+}
+export function navigationReader(preference = () => 'auto') {
   let previous = new Map();
   let owner, repeating, nextRepeat;
   return (devices, now) => {
@@ -34,9 +46,9 @@ export function navigationReader() {
         continue;
       }
       if (owner !== key) continue;
-      const nintendo = layout(pad.id).name === 'Nintendo Switch';
-      if (edge(nintendo ? 0 : 1)) command = 'back';
-      else if (edge(nintendo ? 1 : 0)) command = 'confirm';
+      const buttons = menuButtons(pad.id, preference());
+      if (edge(buttons.back)) command = 'back';
+      else if (edge(buttons.confirm)) command = 'confirm';
       else if (edge(4)) command = 'previous';
       else if (edge(5)) command = 'next';
       if (!dir || command) repeating = null;
@@ -142,9 +154,9 @@ async function move(command, go) {
   }
 }
 
-export function startNavigation(go, gameRunning) {
+export function startNavigation(go, gameRunning, preference) {
   if (!navigator.getGamepads) return;
-  const read = navigationReader();
+  const read = navigationReader(preference);
   const hint = document.createElement('small');
   hint.id = 'pad-hint';
   const reset = () => {
@@ -167,8 +179,9 @@ export function startNavigation(go, gameRunning) {
     const {name,keys} = layout(pad.id);
     const nintendo = name === 'Nintendo Switch';
     const menu = nintendo ? '+' : keys[0] === '×' ? 'Options' : 'Menu';
+    const buttons = menuButtons(pad.id, preference());
     const caption = t(active ? 'padNav.active' : 'padNav.start', {
-      menu, confirm: keys[nintendo ? 1 : 0], back: keys[nintendo ? 0 : 1], prev:keys[4], next:keys[5]
+      menu, confirm: keys[buttons.confirm], back: keys[buttons.back], prev:keys[4], next:keys[5]
     });
     if (hint.textContent !== caption) hint.textContent = caption;
     if (!hint.isConnected) document.querySelector('#nav').append(hint);
