@@ -94,12 +94,12 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         shell: pwsh
         run: ./tools/ci/windows-p0.ps1 -Stage Test
-      - name: Other runtime groups except known failures
+      - name: Require the remaining non-Vulkan runtime groups
         if: steps.scope.outputs.run == 'true'
         shell: pwsh
         run: |
-          $known = Get-Content tools/ci/ctest_known_failures.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
-          $re = '^(memory|svc_memory|hdr_math|win_display|' + ($known -join '|') + ')$'
+          $vulkan = Get-Content tools/ci/ctest_vulkan.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
+          $re = '^(memory|svc_memory|hdr_math|win_display|' + ($vulkan -join '|') + ')$'
           $rt = Join-Path $PWD 'third_party/fefw-recomp/runtime'
           cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -E ""$re"" --no-tests=error --output-on-failure --timeout 120"
           exit $LASTEXITCODE
@@ -108,14 +108,13 @@ jobs:
         shell: pwsh
         timeout-minutes: 15
         run: ./tools/ci/windows-test-vulkan.ps1
-      - name: Vulkan runtime diagnostics (reported only)
+      - name: Require all software Vulkan groups
         if: steps.scope.outputs.run == 'true'
         shell: pwsh
-        continue-on-error: true
         run: |
-          $known = Get-Content tools/ci/ctest_known_failures.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
-          if (!$known) { exit 0 }
-          $re = '^(' + ($known -join '|') + ')$'
+          $vulkan = Get-Content tools/ci/ctest_vulkan.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
+          if (!$vulkan) { throw 'Missing Vulkan test list' }
+          $re = '^(' + ($vulkan -join '|') + ')$'
           $rt = Join-Path $PWD 'third_party/fefw-recomp/runtime'
           cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -R ""$re"" --no-tests=error --output-on-failure --test-output-size-failed 8192 --timeout 120"
           exit $LASTEXITCODE
