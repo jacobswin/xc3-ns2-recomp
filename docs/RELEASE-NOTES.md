@@ -1,5 +1,13 @@
 # Release notes
 
+## Unreleased · Windows setup
+
+- Prevent headless shader discovery and pipeline preparation from loading presentation-dependent
+  DLSS or frame generation settings. The two setup processes use TAAU. Normal Play keeps the
+  player's settings. Genuine graphics initialization errors still stop setup.
+- For 0.1.0 only, if setup stopped at shaders with the Streamline `presentCommon()` error,
+  see the [temporary recovery steps](WINDOWS-PORTABLE.md#headless-shader-recovery).
+
 ## 0.1.0 · Windows x64
 
 - First stable Windows package. Setup runs the bundled tools locally with your own unencrypted NS2 Edition 3.0.0 input. Keep the entire extracted directory and the isolation flag together.

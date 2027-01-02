@@ -5,6 +5,10 @@ laptop-class NVIDIA GPU). This is a milestone, not a finished port. Only the fir
 
 ## Windows validation follow-up
 
+- [ ] Before the next package, repeat [headless shader recovery](docs/WINDOWS-PORTABLE.md#headless-shader-recovery)
+  on Windows with an existing cache and DLSS enabled. Verify normal Play retains the selected
+  upscaler and frame generation after setup, including the incremental upgrade path.
+
 - [ ] Distinguish preview, Apply & Save and restart in F1. Expose safe in-session edits to the launcher
   using the runtime's settings queue. See [scope, exclusions and checks](docs/LIVE-SETTINGS.md).
 
