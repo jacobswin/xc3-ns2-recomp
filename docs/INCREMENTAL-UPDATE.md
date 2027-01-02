@@ -118,6 +118,79 @@ pwsh -NoProfile -File .\Update-XC3.ps1 -Install 'F:\XC3' -ArchiveTransaction
 An archived backup needs deliberate manual handling; the standard Rollback
 command applies to the current transaction only.
 
+
+### Rollback acceptance: before and after Finish upgrade
+
+**A transaction backup is not a complete installation snapshot.** If preserving the
+ability to start the exact previous generated build matters, close the game,
+launcher and Setup and make a consistent local snapshot before applying the new
+package (at minimum: whole installation including version markers, generated
+executable and DLLs, build outputs and install-manifest, shader caches and settings,
+plus each independent profile's actual save directory, including external roots).
+Verify the snapshot's file hashes and available disk space. Keep it local. A
+payload rollback cannot restore generated outputs, nor undo a later game save
+format migration or player progress. Do not replace a later save without the
+player's authorization and a verified compatible copy.
+
+Before Finish upgrade, payload rollback should restore the old PAYLOAD-VERSION,
+app/.payload, SOURCE.txt and SHA256SUMS while the local generated program,
+build manifest/cache and both save profiles remain byte-identical. The old
+Setup gate should already see a consistent installation if it was healthy before.
+
+After Finish upgrade, payload rollback restores those four old packaged markers
+but leaves the **new** local generated program, root DLLs, build manifest and
+shader cache in place. They may not boot the old payload safely. Do **not** start
+Play until the old version's Setup reports complete; choose Finish upgrade when
+requested, now using the restored old payload. Its real fingerprint checks
+determine stale lift/link/shader phases. If old Setup cannot produce a healthy
+installation, stop and recover the consistent pre-update snapshot instead of
+manually copying an old DLL into a new executable or overwriting save data.
+The rollback transaction itself does not perform that rebuild.
+
+#### Acceptance checklist (real successor ZIP / physical machine still pending)
+
+Run these checks first in a separate disposable installation or verified local
+snapshot, never by experimenting on the only copy of a real save. Record
+SHA-256 locally; never attach ROMs, keys, generated files, actual saves or raw logs.
+
+- [ ] Start from an accepted old stable package with Setup complete. Record old
+  PAYLOAD-VERSION, app/.payload, SOURCE.txt and SHA256SUMS, hash generated executable,
+  root runtime DLLs, build/install-manifest.json, representative cache files and
+  both independent profile saves; verify each profile selects its own save root.
+- [ ] Verify the official successor stable ZIP's published SHA-256. Open Updates,
+  select ZIP, review dry-run report, check all baseline hashes unchanged.
+- [ ] Close game/launcher/Setup and confirm apply. Before doing Finish upgrade,
+  verify newer packaged markers and unchanged local generated/cache/profile hashes.
+  Confirm stale Setup is shown whenever the successor changes input fingerprints.
+- [ ] Roll back **before** Finish upgrade. Verify all four old packaged markers
+  and old generated/cache/profile hashes; old Setup reports healthy. On a real
+  accepted build, launch each profile from this disposable snapshot and confirm it
+  opens only its own expected game state; do not save over the baseline fixture.
+- [ ] Archive the accepted rollback journal while retaining the backup; apply the
+  official successor again, then run Finish upgrade. Confirm required stages finish
+  and Setup is healthy. Verify package markers stay at the successor version and
+  the two independent saves/settings remain unchanged by Setup itself.
+- [ ] Roll back **after** Finish upgrade. Verify packaged markers return to old
+  version while generated outputs, install-manifest and cache remain the newer
+  bytes until rebuilt. Confirm the old Setup identifies mismatches and blocks
+  Play when stale; the real game must not be launched before old Setup is complete.
+- [ ] Re-run required Setup stages from the old payload. Confirm old payload and
+  manifest are consistent, Setup ready, both profiles selectable and their saves
+  still separate/compatible. For a real game build, test a disposable save copy;
+  if incompatible, stop and recover the appropriate local snapshot instead.
+- [ ] Keep the previous snapshot/transaction until both independently verified
+  profiles and the actual game are accepted. Then archive only with explicit consent.
+
+Automated evidence: tools/tests/test_portable_rollback_setup_boundary.py exercises
+the actual updater CLI, real Setup manifest fingerprint gate (no mocked check)
+and synthetic generated/cache artifacts with distinct Jacob/Rey-labelled dummy
+save roots (one external). Both rollback boundaries, marker transitions and
+profile/settings SHA-256 preservation are validated. Compilation and cache
+generation are *simulated*, not execution of actual game code or the full real
+Setup pipeline. Real successor package, launcher/Play acceptance and real save
+format compatibility remain separate physical acceptance requirements.
+
+
 ## Validation and remaining work
 
 The source test suite uses synthetic portable archives and files only. It

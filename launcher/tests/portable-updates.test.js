@@ -53,6 +53,7 @@ test('portable Updates page previews before a separate confirmation and does not
     assert.ok(page.html.includes('SHA-256'));
     assert.ok(page.html.includes('&lt;unsafe&gt;'));
     assert.ok(page.html.includes('Preserved'));
+    assert.ok(page.html.includes('consistent full installation snapshot'));
     page.querySelector('#portable-confirm').click();
     await tick();
     assert.equal(calls.at(-1)[0], 'portable_preview');
@@ -64,6 +65,7 @@ test('portable Updates page previews before a separate confirmation and does not
     page.querySelector('#portable-rollback').click();
     await tick();
     assert.deepEqual(calls.at(-1), ['portable_preview',{rollback:true}]);
+    assert.ok(page.html.includes('old Setup'));
     page.querySelector('#portable-confirm').click();
     await tick();
     assert.deepEqual(calls.at(-1), ['portable_handoff',{rollback:true}]);
