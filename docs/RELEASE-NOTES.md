@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.0 · Windows x64
+
+- First stable Windows package. Setup runs the bundled tools locally with your own unencrypted NS2 Edition 3.0.0 input. Keep the entire extracted directory and the isolation flag together.
+- Compared with RC1, the EXE, window, sidebar and favicon share a single XC3 mark. About, package metadata and the update checker identify version 0.1.0. There are no changes to the engine, save format or controller bindings.
+- The tester reported smooth play on Windows 11 with an RTX 5080 using RC1. Other GPUs, full story completion and all DLC have not been verified. CI has 18 known diagnostic failures outside its required set (17 Vulkan groups on the hosted runner and one add-on service group).
+- Keep your previous installation and saves. The unsigned portable ZIP needs a new folder and local Setup. The update checker opens the stable release page. It does not migrate existing installs.
+
 ## 0.1.0-rc.1 · Windows x64 pre-release
 
 - Choose a legally obtained, unencrypted input in Setup. The included toolchain builds locally in a new isolated directory.

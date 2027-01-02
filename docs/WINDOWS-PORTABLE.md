@@ -1,14 +1,10 @@
-# Isolated Windows x64 validation package
+# Windows x64 portable package
 
-This development build is available on the `feature/windows-validation` branch. The complete player artifact is
-`XC3-Test-<short commit>-Windows-x64.zip`. The standalone shader tools and temporary verification parts in the same
-Actions run are for CI. Players need only the complete ZIP. A GitHub pre-release may name the same bytes
-`XC3-Recomp-0.1.0-rc.1-Windows-x64.zip`. The extracted folder keeps its seven-character revision.
+Download **XC3-Recomp-0.1.0-Windows-x64.zip** from [v0.1.0](https://github.com/jacobswin/xc3-ns2-recomp/releases/tag/v0.1.0). The CI artifact is named XC3-Test-<revision>-Windows-x64.zip and has the same bytes. The shader tools and verification chunks are for CI only.
 
 ## Versions and updates
 
-The first development candidate is `0.1.0-rc.1` (`v0.1.0-rc.1`). The intended stable version is `0.1.0`
-(`v0.1.0`) after local Windows acceptance. Do not publish a candidate as a stable release. Keep the version
+The first stable version is 0.1.0. Keep the version
 in the Tauri configuration, Cargo and npm manifests and lockfiles identical. The package builder compares
 these values and writes both version markers. The launcher sidebar, About and Updates show this version.
 The short Git revision distinguishes source builds and is never compared as a version.
