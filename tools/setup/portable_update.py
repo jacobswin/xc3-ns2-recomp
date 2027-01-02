@@ -185,6 +185,66 @@ def journal_write(tx, journal):
     os.replace(tmp, tx / "journal.json")
 
 
+
+def describe(changes, old, new, *, state=None):
+    names = [i["name"] for i in changes]
+    potential = set()
+    if any(n.startswith(("app/runtime/", "app/xc3/", "app/tools/", "app/engine/", "app/third_party/")) for n in names):
+        potential.update(("link", "shaders", "prefill"))
+    if any(n.startswith(("app/xc3/sites/", "app/tools/build/", "app/tools/python/",
+                         "app/third_party/", "app/engine/")) for n in names):
+        potential.add("lift")
+    return {"old": old, "new": new, "state": state, "changes": changes,
+            "potential_rebuild": sorted(potential),
+            "added": sum(i["old"] is None for i in changes),
+            "removed": sum(i["new"] is None for i in changes),
+            "replaced": sum(i["new"] is not None and i["old"] is not None for i in changes)}
+
+
+def rollback_info(root):
+    tx = safe(transaction(root))
+    safe(tx / "backup")
+    j = json.loads(safe(tx / "journal.json").read_text(encoding="utf-8"))
+    check(j["state"] in ("prepared", "committed", "rolled-back"), "Invalid transaction state")
+    seen = set()
+    changes = []
+    for item in j["changes"]:
+        name, old, new = item["name"], item["old"], item["new"]
+        managed(name)
+        check(name.casefold() not in seen and old != new and
+              all(v is None or SHA.fullmatch(v) for v in (old, new)), "Invalid transaction journal")
+        seen.add(name.casefold())
+        actual = current(root, name)
+        check(actual in (old, new), "Target changed since update: " + name)
+        if old:
+            check(current(tx / "backup", name) == old, "Backup missing/corrupt: " + name)
+        if actual != old:
+            changes.append({"name": name, "old": actual, "new": old})
+    return describe(changes, None, None, state=j["state"])
+
+
+def create_bridge(root):
+    """Stage only the verified, current generic Python runtime outside the target.
+    No candidate program or user data is executed or copied.
+    """
+    import tempfile
+    hashes = manifest(at(root, "SHA256SUMS").read_bytes())
+    essentials = {"Update-XC3.ps1", "app/engine/portable_update.py", "app/tools/python/python.exe"}
+    check(essentials <= hashes.keys(), "This package lacks the portable handoff tools")
+    names = [n for n in hashes if n in essentials or
+             (n.startswith("app/tools/python/") and
+              not n.startswith("app/tools/python/Lib/site-packages/"))]
+    needed = sum(at(root, n).stat().st_size for n in names)
+    check(shutil.disk_usage(root.parent).free >= needed + 16 * 1024**2,
+          "Insufficient space for external updater")
+    for n in names:
+        check(current(root, n) == hashes[n], "Updater component modified: " + n)
+    bridge = Path(tempfile.mkdtemp(prefix=".xc3-handoff-", dir=root.parent))
+    for n in names:
+        durable_copy(at(root, n).open("rb"), at(bridge, n), hashes[n])
+    return bridge
+
+
 def rollback(root):
     tx = safe(transaction(root))
     safe(tx / "backup")
@@ -277,15 +337,24 @@ def main():
     action.add_argument("--apply", action="store_true")
     action.add_argument("--rollback", action="store_true")
     action.add_argument("--archive-transaction", action="store_true")
+    parser.add_argument("--expected-version")
+    parser.add_argument("--json-preview", action="store_true")
+    parser.add_argument("--rollback-preview", action="store_true")
+    parser.add_argument("--create-bridge", action="store_true")
     args = parser.parse_args()
     try:
         root = Path(os.path.abspath(args.install))
         for p in (root, *root.parents):
             safe(p)
             check(p.is_dir(), "Target must be an existing ordinary directory")
-        check(not Path(__file__).resolve().is_relative_to(root), "Run updater outside target")
+        check(not (args.apply or args.rollback or args.archive_transaction) or not Path(__file__).resolve().is_relative_to(root), "Run updater outside target")
         with mutation_lock(root) if args.apply or args.rollback or args.archive_transaction else nullcontext():
-            if args.rollback:
+            if args.rollback_preview:
+                report = rollback_info(root)
+                if args.create_bridge and report["changes"]:
+                    report["bridge"] = str(create_bridge(root))
+                print(json.dumps(report))
+            elif args.rollback:
                 rollback(root)
                 print("Rollback verified.")
             elif args.archive_transaction:
@@ -301,6 +370,13 @@ def main():
                     stream.seek(0)
                     with zipfile.ZipFile(stream) as z:
                         changes, entries, old, new = plan(root, z)
+                        check(not args.expected_version or new == args.expected_version, "Candidate version does not match release metadata")
+                        if args.json_preview or args.create_bridge:
+                            report = describe(changes, old, new)
+                            if args.create_bridge and changes:
+                                report["bridge"] = str(create_bridge(root))
+                            print(json.dumps(report))
+                            return 0
                         print(f"{old} -> {new}: {len(changes)} managed changes.")
                         for item in changes:
                             print(("ADD" if item["old"] is None else "REMOVE" if item["new"] is None else "REPLACE"),

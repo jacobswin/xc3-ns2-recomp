@@ -5,6 +5,41 @@ launcher self-update and not a network delta download. It deliberately leaves
 the existing signed-launcher policy unchanged. It does not publish a release,
 start the game, fetch credentials or upload files.
 
+## Launcher Updates page (recommended)
+
+In a portable build that includes these tools, open **Updates** and choose **Choose
+ZIP and preview**. Select a complete official stable ZIP downloaded from the
+project release. The launcher reads the fixed public GitHub stable release
+metadata (no local file/path is submitted), matches the unique official Windows
+x64 ZIP by digest and length, and verifies the package version and each member
+against the original portable manifest. Preview shows added, replaced and removed
+managed files, preserved data and potential Setup stages. Unchanged files are not
+staged or rewritten; only Setup can definitively determine which stages are stale.
+
+Choose **Confirm upgrade and open PowerShell 7** after reviewing the preview.
+This creates a separate sibling handoff folder using only manifest-verified
+components of the currently installed generic Python runtime and updater. It
+never executes the downloaded candidate itself or exits/kills the launcher.
+A visible independent PowerShell 7 console asks you to close the launcher,
+game and Setup, then type `YES`. It checks processes and all package hashes again
+before apply, and displays the result and exact recovery/archival commands. Cancel
+or close the console without entering YES to leave the installation unchanged.
+Keep the handoff folder and journal until you accept the update. Do not start the
+launcher/game during the transaction. If the console refuses because a process is
+still open, close it and use the retry command printed there.
+
+Choose **Preview transaction rollback** separately and confirm only if the
+reported rollback is intended. The same external console handles rollback; the
+current launcher never replaces its own files. When accepted, use the console's
+ArchiveTransaction command before the next update; archival preserves the backup.
+If a partial update prevents the launcher opening, use the original handoff
+console/folder's rollback command. Public GitHub metadata/network failure causes
+GUI verification to refuse, not to fall back to unsigned execution.
+
+The previously published v0.1.0 does not contain this new UI; it can be upgraded
+with the manual entry point below once a trusted stable candidate containing the
+new updater exists. No actual successor release is created by development tests.
+
 ## Before updating
 
 1. Close the launcher, setup process and game. Do not reopen them until the
@@ -86,4 +121,4 @@ No real installed game is needed or accessed.
 Actual portable package build, authentic stable successor package and
 real-device Setup/Play acceptance are pending. A smaller network download
 would require independently authenticated delta assets and is not yet
-implemented. Launcher GUI integration remains a separate task.
+implemented. The Updates page has mocked frontend, Rust policy and external PowerShell confirmation tests. Full authentic successor package and real Windowed UI/Setup/Play acceptance are still pending.

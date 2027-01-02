@@ -107,6 +107,115 @@ class IncrementalUpdate(unittest.TestCase):
         self.assert_files(self.old | self.protected)
 
 
+
+    def test_json_preview_and_version_binding(self):
+        result = self.cli("--json-preview", "--expected-version", "0.2.0")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual((report["old"], report["new"]), ("0.1.0", "0.2.0"))
+        self.assertGreater(report["replaced"], 0)
+        self.assertEqual(report["added"], 1)
+        self.assertEqual(report["removed"], 1)
+        self.assert_files(self.old | self.protected)
+        self.assertNotEqual(self.cli("--json-preview", "--expected-version", "0.3.0").returncode, 0)
+
+    def test_rollback_preview_read_only(self):
+        self.assertEqual(self.cli("--apply").returncode, 0)
+        result = self.cli("--rollback-preview")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["state"], "committed")
+        self.assertGreater(report["replaced"], 0)
+        self.assert_files(self.new | self.protected)
+
+    def test_bridge_copies_only_manifested_current_generic_components(self):
+        extra = {"Update-XC3.ps1": b"wrapper", "app/engine/portable_update.py": b"helper",
+                 "app/tools/python/python.exe": b"interpreter", "app/tools/python/Lib/std.py": b"stdlib",
+                 "app/tools/python/Lib/site-packages/other.py": b"third-party"}
+        old = payload("0.1.0", COMMIT_A, extra)
+        for name, data in old.items():
+            p = self.root / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+        bridge = update.create_bridge(self.root)
+        self.assertEqual(bridge.parent, self.root.parent)
+        self.assertEqual((bridge / "app/tools/python/python.exe").read_bytes(), b"interpreter")
+        self.assertEqual((bridge / "app/tools/python/Lib/std.py").read_bytes(), b"stdlib")
+        self.assertFalse((bridge / "app/tools/python/Lib/site-packages/other.py").exists())
+        self.assertFalse((bridge / "save").exists())
+        self.assertFalse((bridge / "xc3-launcher.exe").exists())
+        self.assert_files(old | self.protected)
+        (self.root / "app/tools/python/python.exe").write_bytes(b"modified")
+        with self.assertRaises(ValueError):
+            update.create_bridge(self.root)
+
+    def test_readonly_preview_from_install_but_apply_refused(self):
+        helper = self.root / "portable_update.py"
+        helper.write_bytes(SCRIPT.read_bytes())
+        cmd = [sys.executable, "-B", str(helper), "--install", str(self.root),
+               "--bundle", str(self.bundle), "--expected-sha256", update.digest(self.bundle)]
+        preview = subprocess.run(cmd + ["--json-preview"], capture_output=True, text=True)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        applied = subprocess.run(cmd + ["--apply"], capture_output=True, text=True)
+        self.assertNotEqual(applied.returncode, 0)
+        self.assert_files(self.old | self.protected)
+
+
+
+    @unittest.skipUnless(sys.platform == "win32", "PowerShell 7 scripts")
+    def test_stable_metadata_policy_and_handoff_confirmation(self):
+        import os
+        import shutil
+        pwsh = shutil.which("pwsh")
+        scripts = SCRIPT.parents[2] / "launcher/src-tauri/src"
+        meta = scripts / "portable_metadata.ps1"
+        command = """
+$ErrorActionPreference='Stop'
+. $env:TEST_METADATA_SCRIPT
+$asset=@{name='XC3-Recomp-0.2.0-Windows-x64.zip';digest=('sha256:'+('a'*64));size=123}
+$r=@{tag_name='v0.2.0';draft=$false;prerelease=$false;assets=@($asset)}
+$a=Select-PortableAsset $r
+if($a.version -ne '0.2.0' -or $a.size -ne 123){exit 2}
+$r.prerelease=$true
+try { Select-PortableAsset $r; exit 3 } catch {}
+$r.prerelease=$false
+$r.assets=@($asset,$asset)
+try { Select-PortableAsset $r; exit 4 } catch {}
+$r.assets=@($asset)
+$asset.digest='invalid'
+try { Select-PortableAsset $r; exit 5 } catch {}
+exit 0
+"""
+        env = os.environ | {"TEST_METADATA_SCRIPT": str(meta)}
+        result = subprocess.run([pwsh, "-NoProfile", "-Command", command], capture_output=True,
+                                text=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        bridge = self.base / "mock-bridge"
+        bridge.mkdir()
+        shutil.copy2(scripts / "portable_handoff.ps1", bridge / "portable_handoff.ps1")
+        marker = bridge / "called.txt"
+        (bridge / "Update-XC3.ps1").write_text(
+            "param([string]$Install,[string]$Bundle,[string]$ExpectedSha256,[switch]$Apply,[switch]$Rollback)\n"
+            "if($Apply){'apply' | Set-Content -LiteralPath $env:TEST_CONFIRM_MARKER}\n"
+            "if($Rollback){'rollback' | Set-Content -LiteralPath $env:TEST_CONFIRM_MARKER}\n",
+            encoding="utf-8")
+        env = os.environ | {"XC3_HANDOFF_INSTALL": str(self.root),
+                            "XC3_HANDOFF_BUNDLE": str(self.bundle),
+                            "XC3_HANDOFF_SHA256": update.digest(self.bundle),
+                            "XC3_HANDOFF_ACTION": "apply", "TEST_CONFIRM_MARKER": str(marker)}
+        cmd = [pwsh, "-NoProfile", "-File", str(bridge / "portable_handoff.ps1")]
+        cancelled = subprocess.run(cmd, input="NO\n", capture_output=True, text=True, env=env)
+        self.assertEqual(cancelled.returncode, 0, cancelled.stderr)
+        self.assertFalse(marker.exists())
+        confirmed = subprocess.run(cmd, input="YES\n", capture_output=True, text=True, env=env)
+        self.assertEqual(confirmed.returncode, 0, confirmed.stdout + confirmed.stderr)
+        self.assertEqual(marker.read_text().strip(), "apply")
+        env["XC3_HANDOFF_ACTION"] = "rollback"
+        recovered = subprocess.run(cmd, input="YES\n", capture_output=True, text=True, env=env)
+        self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
+        self.assertEqual(marker.read_text().strip(), "rollback")
+
+
     def test_wrong_digest(self):
         self.assertNotEqual(self.cli("--apply", expected="0"*64).returncode, 0)
         self.assert_files(self.old | self.protected)
