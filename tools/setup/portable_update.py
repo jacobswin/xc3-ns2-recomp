@@ -1,0 +1,320 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Offline, verified, incremental update of XC3 portable payloads."""
+import argparse
+from contextlib import contextmanager, nullcontext
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import stat
+import sys
+import zipfile
+
+FILES = {"xc3-launcher.exe", "xc3-isolated.flag", "PAYLOAD-VERSION",
+         "SOURCE.txt", "README.txt", "Get-XC3Evidence.ps1", "RELEASE-NOTES.md",
+         "Update-XC3.ps1", "INCREMENTAL-UPDATE.md", "app/.payload", "SHA256SUMS"}
+DIRS = ("app/runtime/", "app/tools/", "app/engine/", "app/xc3/",
+        "app/third_party/", "licenses/", "fonts/")
+REQUIRED = {"xc3-launcher.exe", "xc3-isolated.flag", "PAYLOAD-VERSION", "SOURCE.txt", "app/.payload"}
+SHA = re.compile(r"[0-9a-f]{64}")
+VER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-rc\.(0|[1-9]\d*))?")
+DEVICE = re.compile(r"(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\..*)?", re.I)
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def managed(name):
+    p = PurePosixPath(name)
+    check(name == p.as_posix() and not p.is_absolute() and name != "." and
+          all(part not in (".", "..") and part[-1] not in " ." and
+              not any(ord(c) < 32 or c in '<>:"\\|?*' for c in part) and
+              not DEVICE.fullmatch(part) for part in p.parts), "Unsafe path")
+    check(name in FILES or name.startswith(DIRS), "Path outside portable payload")
+
+
+def safe(p):
+    if p.exists() or p.is_symlink():
+        st = p.lstat()
+        check(not stat.S_ISLNK(st.st_mode) and not getattr(st, "st_file_attributes", 0) & 0x400,
+              "Symbolic link/reparse point refused")
+    return p
+
+
+def at(root, name):
+    managed(name)
+    p = root
+    for part in PurePosixPath(name).parts:
+        p = safe(p / part)
+    return p
+
+
+def current(root, name):
+    p = at(root, name)
+    if p.exists():
+        check(p.is_file(), "Managed path is not a file")
+        return digest(p)
+
+
+def manifest(data):
+    items, seen = {}, set()
+    for line in data.decode("utf-8").splitlines():
+        h, sep, name = line.partition("  ")
+        managed(name)
+        check(sep and SHA.fullmatch(h) and name.casefold() not in seen and name != "SHA256SUMS",
+              "Invalid/ambiguous SHA256SUMS")
+        items[name] = h
+        seen.add(name.casefold())
+    check(REQUIRED <= items.keys(), "Incomplete portable payload")
+    items["SHA256SUMS"] = hashlib.sha256(data).hexdigest()
+    return items
+
+
+def version(value):
+    m = VER.fullmatch(value)
+    check(m, "Unsupported version")
+    a, b, c, rc = m.groups()
+    return int(a), int(b), int(c), rc is None, int(rc or 0)
+
+
+def identity(read):
+    label = read("PAYLOAD-VERSION").decode().strip()
+    metadata = json.loads(read("app/.payload"))
+    commit = metadata.get("commit", "")
+    check(metadata.get("version") == label and re.fullmatch(r"[0-9a-f]{40}", commit),
+          "Inconsistent source identity")
+    check(f"https://github.com/jacobswin/xc3-ns2-recomp/tree/{commit}" in
+          read("SOURCE.txt").decode(), "Unexpected source repository/revision")
+    return label, commit
+
+
+def plan(root, z):
+    entries, seen, prefix, total = {}, set(), None, 0
+    for info in z.infolist():
+        top, sep, name = info.filename.partition("/")
+        check(sep and re.fullmatch(r"XC3-Test-[0-9a-f]{7}", top) and
+              (prefix is None or top == prefix), "Unexpected archive root")
+        prefix = top
+        managed(name)
+        check(not info.is_dir() and name.casefold() not in seen and
+              not stat.S_ISLNK(info.external_attr >> 16), "Invalid/duplicate ZIP entry")
+        seen.add(name.casefold())
+        entries[name] = info
+        total += info.file_size
+        check(total <= 8 * 1024**3 and len(entries) <= 100000, "Archive exceeds limits")
+    check("SHA256SUMS" in entries and entries["SHA256SUMS"].file_size <= 32 * 1024**2,
+          "Missing/oversized archive manifest")
+    read = lambda name: z.read(entries[name])
+    incoming = manifest(read("SHA256SUMS"))
+    check(incoming.keys() == entries.keys(), "Archive/manifest mismatch")
+    for name, h in incoming.items():
+        with z.open(entries[name]) as stream:
+            check(hashlib.file_digest(stream, "sha256").hexdigest() == h, "Archive member hash mismatch")
+    label, commit = identity(read)
+    check(prefix == "XC3-Test-" + commit[:7] and version(label)[3], "Not a stable candidate bundle")
+    old = manifest(at(root, "SHA256SUMS").read_bytes())
+    for key in REQUIRED:
+        check(current(root, key) == old[key], "Installed identity changed")
+    old_label, old_commit = identity(lambda name: at(root, name).read_bytes())
+    check(version(label) > version(old_label) or (label, commit) == (old_label, old_commit),
+          "Downgrade or conflicting same-version revision refused")
+    check(len({n.casefold() for n in old.keys() | incoming.keys()}) ==
+          len(old.keys() | incoming.keys()), "Case-only rename refused")
+    changes = []
+    for name in sorted(old.keys() | incoming.keys(), key=lambda n: (n == "SHA256SUMS", n)):
+        before, after = old.get(name), incoming.get(name)
+        check(current(root, name) == before,
+              "Modified/missing managed file or untracked collision: " + name)
+        if before != after:
+            changes.append({"name": name, "old": before, "new": after})
+    return changes, entries, old_label, label
+
+
+def transaction(root):
+    return root.parent / ("." + root.name + ".xc3-update")
+
+
+
+@contextmanager
+def mutation_lock(root):
+    # OS-held byte/file lock releases on process death; no stale-lock deletion needed.
+    p = safe(transaction(root).with_suffix(".xc3-update.lock"))
+    with p.open("a+b") as handle:
+        handle.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def durable_copy(src, dest, expected):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with src, dest.open("xb") as out:
+        shutil.copyfileobj(src, out)
+        out.flush()
+        os.fsync(out.fileno())
+    check(digest(dest) == expected, "Staged/backup hash mismatch")
+
+
+def journal_write(tx, journal):
+    tmp = safe(tx / "journal.tmp")
+    with tmp.open("w", encoding="utf-8") as f:
+        json.dump(journal, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, tx / "journal.json")
+
+
+def rollback(root):
+    tx = safe(transaction(root))
+    safe(tx / "backup")
+    safe(tx / "stage")
+    j = json.loads(safe(tx / "journal.json").read_text(encoding="utf-8"))
+    check(j["state"] in ("prepared", "committed", "rolled-back"), "Invalid transaction state")
+    seen = set()
+    for item in j["changes"]:
+        name, old, new = item["name"], item["old"], item["new"]
+        managed(name)
+        check(name.casefold() not in seen and old != new and
+              all(v is None or SHA.fullmatch(v) for v in (old, new)), "Invalid transaction journal")
+        seen.add(name.casefold())
+        check(current(root, name) in (old, new), "Target changed since update: " + name)
+        if old:
+            check(current(tx / "backup", name) == old, "Backup missing/corrupt: " + name)
+    for item in reversed(j["changes"]):
+        name, old = item["name"], item["old"]
+        p = at(root, name)
+        if current(root, name) == old:
+            continue
+        if old is None:
+            p.unlink()
+        else:
+            staged = at(tx / "stage", name)
+            if staged.exists():
+                staged.unlink()
+            durable_copy(at(tx / "backup", name).open("rb"), staged, old)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(staged, p)
+        check(current(root, name) == old, "Rollback verification failed")
+    j["state"] = "rolled-back"
+    journal_write(tx, j)
+
+
+def apply(root, z, changes, entries):
+    tx = transaction(root)
+    check(not tx.exists() and not tx.is_symlink(), "Existing transaction; recover or archive first")
+    needed = sum((at(root, i["name"]).stat().st_size if i["old"] else 0) +
+                 (entries[i["name"]].file_size if i["new"] else 0) for i in changes)
+    check(shutil.disk_usage(root.parent).free >= needed + max(needed // 10, 16 * 1024**2),
+          "Insufficient staging/backup disk space")
+    tx.mkdir()
+    (tx / "stage").mkdir()
+    (tx / "backup").mkdir()
+    j = {"state": "prepared", "changes": changes}
+    # No installed file changes until all new bytes and backups are verified.
+    for item in changes:
+        name, old, new = item["name"], item["old"], item["new"]
+        if old:
+            durable_copy(at(root, name).open("rb"), at(tx / "backup", name), old)
+        if new:
+            durable_copy(z.open(entries[name]), at(tx / "stage", name), new)
+    journal_write(tx, j)
+    try:
+        for item in changes:
+            name, old, new = item["name"], item["old"], item["new"]
+            check(current(root, name) == old, "Target changed during update: " + name)
+            target = at(root, name)
+            if new is None:
+                target.unlink()
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(at(tx / "stage", name), target)
+            check(current(root, name) == new, "Updated target failed verification")
+        j["state"] = "committed"
+        journal_write(tx, j)
+    except (OSError, ValueError):
+        rollback(root)
+        raise
+
+
+def archive(root):
+    import uuid
+    tx = safe(transaction(root))
+    journal = safe(tx / "journal.json")
+    if journal.exists():
+        check(json.loads(journal.read_text(encoding="utf-8"))["state"] in
+              ("committed", "rolled-back"), "Recover incomplete transaction first")
+    # No journal means staging failed before changing installed files.
+    tx.rename(tx.with_name(tx.name + "-" + uuid.uuid4().hex[:12]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install", type=Path, required=True)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--expected-sha256")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--apply", action="store_true")
+    action.add_argument("--rollback", action="store_true")
+    action.add_argument("--archive-transaction", action="store_true")
+    args = parser.parse_args()
+    try:
+        root = Path(os.path.abspath(args.install))
+        for p in (root, *root.parents):
+            safe(p)
+            check(p.is_dir(), "Target must be an existing ordinary directory")
+        check(not Path(__file__).resolve().is_relative_to(root), "Run updater outside target")
+        with mutation_lock(root) if args.apply or args.rollback or args.archive_transaction else nullcontext():
+            if args.rollback:
+                rollback(root)
+                print("Rollback verified.")
+            elif args.archive_transaction:
+                archive(root)
+                print("Transaction archived; backup retained.")
+            else:
+                check(args.bundle and args.expected_sha256 and SHA.fullmatch(args.expected_sha256.lower()),
+                      "Bundle and independently obtained SHA256 required")
+                check(not args.bundle.resolve().is_relative_to(root), "Keep bundle outside target")
+                with args.bundle.open("rb") as stream:
+                    check(hashlib.file_digest(stream, "sha256").hexdigest() == args.expected_sha256.lower(),
+                          "ZIP SHA256 does not match expected digest")
+                    stream.seek(0)
+                    with zipfile.ZipFile(stream) as z:
+                        changes, entries, old, new = plan(root, z)
+                        print(f"{old} -> {new}: {len(changes)} managed changes.")
+                        for item in changes:
+                            print(("ADD" if item["old"] is None else "REMOVE" if item["new"] is None else "REPLACE"),
+                                  item["name"])
+                        if args.apply and changes:
+                            apply(root, z, changes, entries)
+                            print("Update verified. Rollback retained; use launcher Setup for required rebuild.")
+                        else:
+                            print("No installed files changed.")
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
+        print("Update refused/failed: " + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
