@@ -17,6 +17,25 @@ Release ZIPs use the same bytes as the Windows CI artifact. Compare the SHA-256 
 
 See [live settings](LIVE-SETTINGS.md) for the current F1 behavior and the remaining launcher work.
 
+## Headless shader recovery
+
+For **0.1.0 (407e029)**, if the link step passed and shader setup stopped after about 120 seconds
+with `Streamline presentCommon() was not observed`, keep the existing cache and saves. A zero
+missing-block count can be normal on an upgrade. The old prefill read the player's DLSS settings,
+then treated a Streamline presentation error as a failure when the offscreen pass ended.
+
+1. Close the game and launcher. Place [XC3-Resume-Setup.cmd](../tools/run/XC3-Resume-Setup.cmd)
+   beside the existing `xc3-launcher.exe` and run the script without elevation.
+2. Choose **Setup → Resume**. Wait for completion. Close this launcher without playing.
+3. Start `xc3-launcher.exe` normally. The script only sets temporary variables for that launcher
+   session and its children. Regular setup may still update its own build files and cache.
+
+The permanent fix applies these overrides only to the two offscreen children. To verify on Windows,
+select DLSS or Auto with frame generation, use an isolated install requiring a prefill and confirm
+the setup-only TAAU message. Check that normal Play still uses the saved choices. A cache hit
+that skips prefill does not exercise this fix. Other errors, including a missing Vulkan loader,
+require separate diagnosis. Never upload raw logs, game files, saves or shader data.
+
 ## Windows 11 test
 
 1. Extract the whole ZIP to a fresh, short, writable local path such as `F:\XC3Test`. Leave the enclosed

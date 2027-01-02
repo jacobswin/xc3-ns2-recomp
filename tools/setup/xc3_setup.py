@@ -2384,6 +2384,20 @@ def launch_env(install):
     return dict(GAME_ENV)
 
 
+def headless_launch_env(install):
+    """Headless Vulkan has no swapchain presents for Streamline to observe."""
+    # NXRT resolves environment overrides before nxrt.ini. Keep these out of both
+    # GAME_ENV and launch.env so Play still uses the player's chosen settings.
+    env = launch_env(install)
+    env.update({
+        "NXRT_DLSS_UPSCALER": "taau",  # also suppress auto-detection of installed DLSS DLLs
+        "NXRT_DLSS_FRAME_GEN": "0",
+        "NXRT_UPSCALE_MODE": "off",   # independent display upscaler (DLSS/DLAA)
+        "NXRT_UPSCALE_FRAME_GENERATION": "0",
+    })
+    return env
+
+
 def step_shaders_package(r, repo, install, py, jobs):
     """Translate the game's shaders into the cache the runtime reads.
 
@@ -2533,7 +2547,7 @@ def step_shaders_package(r, repo, install, py, jobs):
     if exe.is_file() and programs.is_file():
         patched = install / "build" / "exefs-patched"
         exefs_dir = patched if (patched / "m3_state.json").is_file() and (patched / "main").is_file() else install / "exefs"
-        env = launch_env(install)
+        env = headless_launch_env(install)
         env["NXRT_NVN_SHADER_CACHE"] = str(spirv)
         r.log("  precompiling GPU pipeline cache from %s..." % programs.name)
         r.note_progress("precompiling GPU pipeline cache")
@@ -2762,9 +2776,10 @@ def prefill_package(r, repo, install, py, harness, spirv, seconds=120, jobs=0):
     if absent:
         r.log("  prefill: the ExeFS at %s is missing %s" % (exefs_dir, ", ".join(absent)))
         return "the ExeFS the prefill loads from is incomplete (%s missing in %s)" % (", ".join(absent), exefs_dir)
+    r.log("  prefill: using TAAU without frame generation for setup only")
     r.log("  prefill: the game runs headless for up to %d s to name the blocks no file contains" % seconds)
     full = os.environ.copy()
-    full.update(launch_env(install))
+    full.update(headless_launch_env(install))
     full.setdefault("NXRT_SYSTEM_LANGUAGE", PREFILL_LANGUAGE)
     full.update(env)
     # The runtime writes its own log file; stderr carries what cannot reach it, which is exactly the fatal line a
