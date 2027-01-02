@@ -245,7 +245,7 @@ exit 0
         result = json.loads(archived.stdout)
         self.assertTrue(result["next_update_ready"])
         path = Path(result["archived"])
-        self.assertEqual(path.parent, tx.parent)
+        self.assertTrue(path.parent.samefile(tx.parent))
         self.assertEqual((path / "journal.json").read_bytes(), journal)
         self.assertEqual((path / "backup/app/runtime/changed.dll").read_bytes(), b"old")
         self.assertFalse(tx.exists())
