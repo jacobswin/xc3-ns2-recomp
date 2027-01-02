@@ -1336,6 +1336,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn diagnostic_schema_matches_ui_and_rejects_unapproved_fields() {
+        let data = r#"{"schema_version":1,"version":"0.1.0","revision":"abcd123","platform":"windows","gpu_adapters":[{"model":"NVIDIA GeForce RTX 5080","driver_version":"32.0.15.1234"}],"gpu_adapter_source":"local_system_inventory","gpu_driver_version":null,"frame_time_ms":null,"frame_time_source":null,"events":[{"type":"setup","state":"running","stage":"link"},{"type":"game","state":"exited","exit_code":1,"crashed":true}],"reproduction":"Open menu","expected":""}"#;
+        let report: DiagnosticReport = serde_json::from_str(data).unwrap();
+        assert!(valid_diagnostic(&report));
+        assert!(serde_json::from_str::<DiagnosticReport>(&data.replace("\"expected\":\"\"","\"expected\":\"\",\"secret\":\"synthetic\"")).is_err());
+        assert!(!valid_diagnostic(&serde_json::from_str(&data.replace("local_system_inventory","raw-log")).unwrap()));
+        assert!(!valid_diagnostic(&serde_json::from_str(&data.replace("link","C:/synthetic/private")).unwrap()));
+    }
+
+    #[test]
+    fn diagnostic_schema_accepts_unknown_and_manual_observations() {
+        let data = r#"{"schema_version":1,"version":"unknown","revision":"unknown","platform":"unknown","gpu_adapters":[],"gpu_adapter_source":"unknown","gpu_driver_version":"32.0.15.1234","frame_time_ms":16.67,"frame_time_source":"user_observed","events":[],"reproduction":"","expected":""}"#;
+        let report: DiagnosticReport = serde_json::from_str(data).unwrap();
+        assert!(valid_diagnostic(&report));
+    }
+
+    #[test]
     fn diagnostic_gpu_projection_excludes_other_fields() {
         let gpu = parse_diagnostic_gpus("NVIDIA GeForce RTX 5080\t32.0.15.1234\nNVIDIA GeForce RTX 5080\t32.0.15.1234\nC:\\Users\\Alice\t10.1\nToken\tghp_SECRET\nAMD Radeon Graphics\t31.0.1\n");
         assert_eq!(gpu.len(), 2);
