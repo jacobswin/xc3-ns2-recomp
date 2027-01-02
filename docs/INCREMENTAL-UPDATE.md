@@ -30,8 +30,17 @@ still open, close it and use the retry command printed there.
 
 Choose **Preview transaction rollback** separately and confirm only if the
 reported rollback is intended. The same external console handles rollback; the
-current launcher never replaces its own files. When accepted, use the console's
-ArchiveTransaction command before the next update; archival preserves the backup.
+current launcher never replaces its own files. When you accept the current version or successfully rolled-back result, choose
+**Accept current version and archive previous transaction** on the Updates page.
+This is read-only first and shows the transaction state. Only a committed or
+rolled-back transaction, or a staging-only transaction with a durable initial
+manifest and plan proving no installed managed files were changed, can be archived.
+A prepared/unrecovered transaction or an unverifiable missing journal is blocked.
+After a separate explicit confirmation, the updater locks and verifies the exact
+previewed transaction and renames the sibling backup directory without deleting
+anything. The page displays the retained backup path and confirms that the next
+update can proceed. Standard Rollback no longer addresses an archived transaction.
+The console ArchiveTransaction command remains available as a recovery alternative.
 If a partial update prevents the launcher opening, use the original handoff
 console/folder's rollback command. Public GitHub metadata/network failure causes
 GUI verification to refuse, not to fall back to unsigned execution.
@@ -100,7 +109,7 @@ changed/generated data or any later Setup execution. Test and roll back before
 running Setup if you need the prior generated executable to remain compatible.
 
 After accepting the update/rollback, archive the transaction before the next
-update. The backup is retained, not deleted:
+update using the page above or the manual command below. The backup is retained, not deleted:
 
 ~~~powershell
 pwsh -NoProfile -File .\Update-XC3.ps1 -Install 'F:\XC3' -ArchiveTransaction

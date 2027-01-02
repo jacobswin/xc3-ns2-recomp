@@ -105,6 +105,7 @@ pub async fn portable_preview(app: AppHandle, rollback: bool) -> Result<Option<V
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = crate::idle(&app)?;
         *PENDING.lock().map_err(|_| "Update state unavailable")? = None;
+        *ARCHIVE_PENDING.lock().map_err(|_| "Archive state unavailable")? = None;
         let root = root()?;
         let (bundle, asset) = if rollback {
             (None, None)
@@ -151,13 +152,18 @@ pub async fn portable_handoff(app: AppHandle, rollback: bool) -> Result<String, 
         if pending.report["changes"].as_array().map_or(true, |a| a.is_empty()) {
             return Err("No files need changing.".into());
         }
+        if !rollback && pending.report["transaction_pending"].as_bool() == Some(true) {
+            return Err("Previous transaction must be recovered or archived.".into());
+        }
         let mut fresh = report(&root, pending.bundle.as_deref(), pending.asset.as_ref(), true)?;
         let bridge = take_bridge(&mut fresh)?;
         if fresh != pending.report {
             return Err("Installation or update changed while preparing. No files were updated.".into());
         }
         // Strictly constrain returned location to the newly created sibling directory.
-        if bridge.parent() != root.parent() ||
+        let bridge_parent = bridge.parent().and_then(|p| fs::canonicalize(p).ok());
+        let root_parent = root.parent().and_then(|p| fs::canonicalize(p).ok());
+        if bridge_parent.is_none() || bridge_parent != root_parent ||
             !bridge.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(".xc3-handoff-")) {
             return Err("Invalid handoff location.".into());
         }
@@ -183,6 +189,52 @@ pub async fn portable_handoff(app: AppHandle, rollback: bool) -> Result<String, 
         Ok(bridge.to_string_lossy().into_owned())
     }).await.map_err(|e| e.to_string())?
 }
+
+
+static ARCHIVE_PENDING: Mutex<Option<String>> = Mutex::new(None);
+
+fn archive_command(root: &Path, expected: Option<&str>) -> Result<Value, String> {
+    let mut cmd = Command::new(root.join("app/tools/python/python.exe"));
+    cmd.arg("-B").arg(root.join("app/engine/portable_update.py")).arg("--install").arg(root);
+    if let Some(identity) = expected {
+        cmd.arg("--archive-transaction").arg("--expected-transaction").arg(identity).arg("--json-preview");
+    } else {
+        cmd.arg("--archive-preview");
+    }
+    output(&mut cmd)
+}
+
+#[tauri::command]
+pub async fn portable_archive_preview(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = crate::idle(&app)?;
+        *ARCHIVE_PENDING.lock().map_err(|_| "Archive state unavailable")? = None;
+        *PENDING.lock().map_err(|_| "Update state unavailable")? = None;
+        let view = archive_command(&root()?, None)?;
+        if view["can_archive"].as_bool() == Some(true) {
+            let identity = view["identity"].as_str().ok_or("Missing transaction identity")?;
+            *ARCHIVE_PENDING.lock().map_err(|_| "Archive state unavailable")? = Some(identity.to_owned());
+        }
+        Ok(view)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn portable_archive_confirm(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = crate::idle(&app)?;
+        let identity = ARCHIVE_PENDING.lock().map_err(|_| "Archive state unavailable")?.take()
+            .ok_or("Preview an eligible transaction first.")?;
+        // Python takes the mutation lock and validates the exact transaction identity,
+        // current payload hashes and backup before renaming the sibling directory.
+        let result = archive_command(&root()?, Some(&identity))?;
+        if result["next_update_ready"].as_bool() != Some(true) || !result["archived"].is_string() {
+            return Err("Could not verify archive result.".into());
+        }
+        Ok(result)
+    }).await.map_err(|e| e.to_string())?
+}
+
 
 #[cfg(test)]
 mod tests {

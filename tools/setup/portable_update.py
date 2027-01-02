@@ -241,7 +241,8 @@ def create_bridge(root):
         check(current(root, n) == hashes[n], "Updater component modified: " + n)
     bridge = Path(tempfile.mkdtemp(prefix=".xc3-handoff-", dir=root.parent))
     for n in names:
-        durable_copy(at(root, n).open("rb"), at(bridge, n), hashes[n])
+        with at(root, n).open("rb") as source:
+            durable_copy(source, at(bridge, n), hashes[n])
     return bridge
 
 
@@ -272,7 +273,8 @@ def rollback(root):
             staged = at(tx / "stage", name)
             if staged.exists():
                 staged.unlink()
-            durable_copy(at(tx / "backup", name).open("rb"), staged, old)
+            with at(tx / "backup", name).open("rb") as source:
+                durable_copy(source, staged, old)
             p.parent.mkdir(parents=True, exist_ok=True)
             os.replace(staged, p)
         check(current(root, name) == old, "Rollback verification failed")
@@ -288,6 +290,10 @@ def apply(root, z, changes, entries):
     check(shutil.disk_usage(root.parent).free >= needed + max(needed // 10, 16 * 1024**2),
           "Insufficient staging/backup disk space")
     tx.mkdir()
+    with (tx / "staging.json").open("x", encoding="utf-8") as marker:
+        json.dump({"state": "staging", "old_manifest_sha256": current(root, "SHA256SUMS"), "changes": changes}, marker)
+        marker.flush()
+        os.fsync(marker.fileno())
     (tx / "stage").mkdir()
     (tx / "backup").mkdir()
     j = {"state": "prepared", "changes": changes}
@@ -295,9 +301,11 @@ def apply(root, z, changes, entries):
     for item in changes:
         name, old, new = item["name"], item["old"], item["new"]
         if old:
-            durable_copy(at(root, name).open("rb"), at(tx / "backup", name), old)
+            with at(root, name).open("rb") as source:
+                durable_copy(source, at(tx / "backup", name), old)
         if new:
-            durable_copy(z.open(entries[name]), at(tx / "stage", name), new)
+            with z.open(entries[name]) as source:
+                durable_copy(source, at(tx / "stage", name), new)
     journal_write(tx, j)
     try:
         for item in changes:
@@ -317,15 +325,73 @@ def apply(root, z, changes, entries):
         raise
 
 
-def archive(root):
-    import uuid
+def archive_info(root):
+    """Read-only disposition of the current transaction. Never infer missing journal safety."""
     tx = safe(transaction(root))
+    if not tx.exists():
+        return {"state": "none", "can_archive": False, "next_update_ready": True}
+    check(tx.is_dir(), "Invalid transaction directory")
     journal = safe(tx / "journal.json")
     if journal.exists():
-        check(json.loads(journal.read_text(encoding="utf-8"))["state"] in
-              ("committed", "rolled-back"), "Recover incomplete transaction first")
-    # No journal means staging failed before changing installed files.
-    tx.rename(tx.with_name(tx.name + "-" + uuid.uuid4().hex[:12]))
+        raw = journal.read_bytes()
+        j = json.loads(raw)
+        state = j["state"]
+        check(state in ("prepared", "committed", "rolled-back"), "Unknown transaction state")
+        info = {"state": state, "can_archive": False, "next_update_ready": False,
+                "identity": hashlib.sha256(raw).hexdigest(), "entries": len(j["changes"])}
+        if state == "prepared":
+            return info
+        # Reuse rollback's strict validation of every managed path and backup.
+        rollback_info(root)
+        key = "new" if state == "committed" else "old"
+        check(all(current(root, i["name"]) == i[key] for i in j["changes"]),
+              "Installed files do not match the completed transaction state")
+        info["can_archive"] = True
+        return info
+    # No journal can mean a crash while staging, OR a missing/corrupt journal.
+    # Archive only when a durable pre-mutation marker proves the complete old manifest.
+    marker = safe(tx / "staging.json")
+    if not marker.is_file():
+        return {"state": "unverified", "can_archive": False, "next_update_ready": False}
+    raw = marker.read_bytes()
+    m = json.loads(raw)
+    check(m.get("state") == "staging" and SHA.fullmatch(m.get("old_manifest_sha256", "")),
+          "Invalid staging marker")
+    data = at(root, "SHA256SUMS").read_bytes()
+    check(hashlib.sha256(data).hexdigest() == m["old_manifest_sha256"],
+          "Installed manifest changed since staging")
+    hashes = manifest(data)
+    check(all(current(root, n) == h for n, h in hashes.items()),
+          "Installed managed files changed since staging")
+    seen = set()
+    for item in m["changes"]:
+        name, before, after = item["name"], item["old"], item["new"]
+        managed(name)
+        check(name.casefold() not in seen and before == hashes.get(name) and before != after and
+              (after is None or SHA.fullmatch(after)), "Invalid staging plan")
+        seen.add(name.casefold())
+        check(current(root, name) == before, "Planned file changed since staging: " + name)
+    return {"state": "staging", "can_archive": True, "next_update_ready": False,
+            "identity": hashlib.sha256(raw).hexdigest(), "entries": 0}
+
+
+def archive(root, expected_identity=None):
+    import uuid
+    info = archive_info(root)
+    check(info["can_archive"], "Recover incomplete/unverified transaction first")
+    if expected_identity is not None:
+        check(info["identity"] == expected_identity, "Transaction changed; preview again")
+    tx = safe(transaction(root))
+    dest = tx.with_name(tx.name + "-" + uuid.uuid4().hex[:12])
+    tx.rename(dest)
+    check(not tx.exists() and dest.is_dir(), "Archive verification failed")
+    return {"state": info["state"], "archived": str(dest), "next_update_ready": True}
+
+
+def inside(path, root):
+    """Canonical paths plus file identity cover Windows short-name aliases."""
+    target = path.resolve(strict=True)
+    return target.is_relative_to(root) or any(p.is_dir() and os.path.samefile(root, p) for p in target.parents)
 
 
 def main():
@@ -341,15 +407,23 @@ def main():
     parser.add_argument("--json-preview", action="store_true")
     parser.add_argument("--rollback-preview", action="store_true")
     parser.add_argument("--create-bridge", action="store_true")
+    parser.add_argument("--archive-preview", action="store_true")
+    parser.add_argument("--expected-transaction")
     args = parser.parse_args()
     try:
         root = Path(os.path.abspath(args.install))
         for p in (root, *root.parents):
             safe(p)
             check(p.is_dir(), "Target must be an existing ordinary directory")
-        check(not (args.apply or args.rollback or args.archive_transaction) or not Path(__file__).resolve().is_relative_to(root), "Run updater outside target")
+        # Validate the user-visible path before canonicalizing (never hide a reparse point).
+        root = root.resolve(strict=True)
+        for p in (root, *root.parents):
+            safe(p)
+        check(not (args.apply or args.rollback) or not inside(Path(__file__), root), "Run updater outside target")
         with mutation_lock(root) if args.apply or args.rollback or args.archive_transaction else nullcontext():
-            if args.rollback_preview:
+            if args.archive_preview:
+                print(json.dumps(archive_info(root)))
+            elif args.rollback_preview:
                 report = rollback_info(root)
                 if args.create_bridge and report["changes"]:
                     report["bridge"] = str(create_bridge(root))
@@ -358,12 +432,12 @@ def main():
                 rollback(root)
                 print("Rollback verified.")
             elif args.archive_transaction:
-                archive(root)
-                print("Transaction archived; backup retained.")
+                result = archive(root, args.expected_transaction)
+                print(json.dumps(result) if args.json_preview else "Transaction archived; backup retained at " + result["archived"])
             else:
                 check(args.bundle and args.expected_sha256 and SHA.fullmatch(args.expected_sha256.lower()),
                       "Bundle and independently obtained SHA256 required")
-                check(not args.bundle.resolve().is_relative_to(root), "Keep bundle outside target")
+                check(not inside(args.bundle, root), "Keep bundle outside target")
                 with args.bundle.open("rb") as stream:
                     check(hashlib.file_digest(stream, "sha256").hexdigest() == args.expected_sha256.lower(),
                           "ZIP SHA256 does not match expected digest")
@@ -373,6 +447,8 @@ def main():
                         check(not args.expected_version or new == args.expected_version, "Candidate version does not match release metadata")
                         if args.json_preview or args.create_bridge:
                             report = describe(changes, old, new)
+                            report["transaction_pending"] = transaction(root).exists() or transaction(root).is_symlink()
+                            check(not args.create_bridge or not report["transaction_pending"], "Previous transaction must be recovered or archived")
                             if args.create_bridge and changes:
                                 report["bridge"] = str(create_bridge(root))
                             print(json.dumps(report))

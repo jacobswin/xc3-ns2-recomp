@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Executed in a new, visible PowerShell 7 console; never exits the launcher.
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $install = $env:XC3_HANDOFF_INSTALL
 $bundle = $env:XC3_HANDOFF_BUNDLE
 $sha = $env:XC3_HANDOFF_SHA256

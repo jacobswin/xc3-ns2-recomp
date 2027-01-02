@@ -152,7 +152,13 @@ class IncrementalUpdate(unittest.TestCase):
     def test_readonly_preview_from_install_but_apply_refused(self):
         helper = self.root / "portable_update.py"
         helper.write_bytes(SCRIPT.read_bytes())
-        cmd = [sys.executable, "-B", str(helper), "--install", str(self.root),
+        install_arg = str(self.root)
+        if sys.platform == "win32":
+            import ctypes
+            buf = ctypes.create_unicode_buffer(32768)
+            if ctypes.windll.kernel32.GetShortPathNameW(install_arg, buf, len(buf)):
+                install_arg = buf.value
+        cmd = [sys.executable, "-B", str(helper), "--install", install_arg,
                "--bundle", str(self.bundle), "--expected-sha256", update.digest(self.bundle)]
         preview = subprocess.run(cmd + ["--json-preview"], capture_output=True, text=True)
         self.assertEqual(preview.returncode, 0, preview.stderr)
@@ -204,16 +210,112 @@ exit 0
                             "XC3_HANDOFF_SHA256": update.digest(self.bundle),
                             "XC3_HANDOFF_ACTION": "apply", "TEST_CONFIRM_MARKER": str(marker)}
         cmd = [pwsh, "-NoProfile", "-File", str(bridge / "portable_handoff.ps1")]
-        cancelled = subprocess.run(cmd, input="NO\n", capture_output=True, text=True, env=env)
+        cancelled = subprocess.run(cmd, input="NO\n", capture_output=True, encoding="utf-8", env=env)
         self.assertEqual(cancelled.returncode, 0, cancelled.stderr)
         self.assertFalse(marker.exists())
-        confirmed = subprocess.run(cmd, input="YES\n", capture_output=True, text=True, env=env)
+        confirmed = subprocess.run(cmd, input="YES\n", capture_output=True, encoding="utf-8", env=env)
         self.assertEqual(confirmed.returncode, 0, confirmed.stdout + confirmed.stderr)
         self.assertEqual(marker.read_text().strip(), "apply")
         env["XC3_HANDOFF_ACTION"] = "rollback"
-        recovered = subprocess.run(cmd, input="YES\n", capture_output=True, text=True, env=env)
+        recovered = subprocess.run(cmd, input="YES\n", capture_output=True, encoding="utf-8", env=env)
         self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
         self.assertEqual(marker.read_text().strip(), "rollback")
+
+
+
+    def test_archive_committed_after_explicit_identity_and_keeps_backup(self):
+        self.assertEqual(self.cli("--apply").returncode, 0)
+        tx = update.transaction(self.root)
+        journal = (tx / "journal.json").read_bytes()
+        # Same installed helper path used by the GUI: safe for archive because it
+        # renames only the sibling transaction, never the running installation.
+        helper = self.root / "portable_update.py"
+        helper.write_bytes(SCRIPT.read_bytes())
+        gui = [sys.executable, "-B", str(helper), "--install", str(self.root)]
+        before = subprocess.run(gui + ["--archive-preview"], capture_output=True, text=True)
+        self.assertEqual(before.returncode, 0, before.stderr)
+        info = json.loads(before.stdout)
+        self.assertEqual(info["state"], "committed")
+        self.assertTrue(info["can_archive"])
+        self.assertTrue(tx.exists())
+        self.assertNotEqual(self.cli("--archive-transaction", "--expected-transaction", "f"*64).returncode, 0)
+        self.assertTrue(tx.exists())
+        archived = subprocess.run(gui + ["--archive-transaction", "--expected-transaction", info["identity"], "--json-preview"], capture_output=True, text=True)
+        self.assertEqual(archived.returncode, 0, archived.stderr)
+        result = json.loads(archived.stdout)
+        self.assertTrue(result["next_update_ready"])
+        path = Path(result["archived"])
+        self.assertEqual(path.parent, tx.parent)
+        self.assertEqual((path / "journal.json").read_bytes(), journal)
+        self.assertEqual((path / "backup/app/runtime/changed.dll").read_bytes(), b"old")
+        self.assertFalse(tx.exists())
+        self.assert_files(self.new | self.protected)
+        ready = json.loads(self.cli("--archive-preview").stdout)
+        self.assertEqual(ready, {"state":"none","can_archive":False,"next_update_ready":True})
+        self.new = payload("0.3.0", COMMIT_B, {"app/runtime/changed.dll": b"next", "app/runtime/unchanged.dll": b"same"})
+        self.make_bundle()
+        self.assertEqual(self.cli("--apply").returncode, 0)
+        self.assert_files(self.new | self.protected)
+        self.assertEqual((path / "journal.json").read_bytes(), journal)
+
+    def test_archive_prepared_is_blocked_until_rollback(self):
+        real_replace = update.os.replace
+        def interrupt(src, dst):
+            if Path(dst) == self.root / "app/runtime/changed.dll":
+                raise KeyboardInterrupt
+            return real_replace(src, dst)
+        with zipfile.ZipFile(self.bundle) as z:
+            changes, entries, *_ = update.plan(self.root, z)
+            with patch.object(update.os, "replace", side_effect=interrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    update.apply(self.root, z, changes, entries)
+        info = json.loads(self.cli("--archive-preview").stdout)
+        self.assertEqual(info["state"], "prepared")
+        self.assertFalse(info["can_archive"])
+        self.assertNotEqual(self.cli("--archive-transaction").returncode, 0)
+        self.assertEqual(self.cli("--rollback").returncode, 0)
+        info = json.loads(self.cli("--archive-preview").stdout)
+        self.assertEqual(info["state"], "rolled-back")
+        self.assertTrue(info["can_archive"])
+        self.assertEqual(self.cli("--archive-transaction", "--expected-transaction", info["identity"]).returncode, 0)
+        self.assert_files(self.old | self.protected)
+
+    def test_verified_staging_without_journal_can_archive_but_not_if_installed_changed(self):
+        with zipfile.ZipFile(self.bundle) as z:
+            changes, entries, *_ = update.plan(self.root, z)
+            with patch.object(update, "durable_copy", side_effect=OSError("staging failed")):
+                with self.assertRaises(OSError):
+                    update.apply(self.root, z, changes, entries)
+        tx = update.transaction(self.root)
+        self.assertFalse((tx / "journal.json").exists())
+        self.assertTrue((tx / "staging.json").exists())
+        info = json.loads(self.cli("--archive-preview").stdout)
+        self.assertEqual(info["state"], "staging")
+        self.assertTrue(info["can_archive"])
+        self.assert_files(self.old | self.protected)
+        added = self.root / "app/tools/add.py"
+        added.write_bytes(b"unexpected file")
+        self.assertNotEqual(self.cli("--archive-preview").returncode, 0)
+        self.assertNotEqual(self.cli("--archive-transaction", "--expected-transaction", info["identity"]).returncode, 0)
+        added.unlink()
+        self.assertEqual(self.cli("--archive-transaction", "--expected-transaction", info["identity"]).returncode, 0)
+
+    def test_missing_journal_without_marker_must_not_be_archived(self):
+        tx = update.transaction(self.root)
+        tx.mkdir()
+        info = json.loads(self.cli("--archive-preview").stdout)
+        self.assertEqual(info["state"], "unverified")
+        self.assertFalse(info["can_archive"])
+        self.assertNotEqual(self.cli("--archive-transaction").returncode, 0)
+        self.assertTrue(tx.exists())
+        self.assert_files(self.old | self.protected)
+
+    def test_committed_changed_file_blocks_archive(self):
+        self.assertEqual(self.cli("--apply").returncode, 0)
+        (self.root / "app/runtime/changed.dll").write_bytes(b"post-update modification")
+        self.assertNotEqual(self.cli("--archive-preview").returncode, 0)
+        self.assertNotEqual(self.cli("--archive-transaction").returncode, 0)
+        self.assertTrue(update.transaction(self.root).exists())
 
 
     def test_wrong_digest(self):

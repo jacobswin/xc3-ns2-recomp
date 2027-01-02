@@ -1154,6 +1154,8 @@ fn main() {
             updater::open_stable_release,
             portable_update::portable_preview,
             portable_update::portable_handoff,
+            portable_update::portable_archive_preview,
+            portable_update::portable_archive_confirm,
             get_config,
             save_config,
             load_wallpaper,
