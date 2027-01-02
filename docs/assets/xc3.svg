@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 128" role="img" aria-labelledby="title">
+  <title id="title">XC3</title>
+  <defs>
+    <linearGradient id="flare" x2="1" y2="1">
+      <stop stop-color="#ff8151"/>
+      <stop offset=".5" stop-color="#f32650"/>
+      <stop offset="1" stop-color="#b80754"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".25" y2="1">
+      <stop stop-color="#23ccee"/>
+      <stop offset="1" stop-color="#1661d4"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(23 0) skewX(-12)">
+    <path fill="url(#ice)" d="M8 19h33l22 27-16 15zm58 62 17-15 32 43H83z"/>
+    <path fill="url(#flare)" d="M1 123 89 19l48-13L34 109z"/>
+    <path fill="url(#ice)" d="M213 19l-19 22h-43l-13 13v20l13 13h55l-19 22h-46l-28-28V47l28-28z"/>
+    <path fill="url(#flare)" d="M224 19h77l18 18v15l-13 12 13 12v15l-18 18h-99l19-22h68l5-5v-3l-5-5h-53l17-20h36l5-5v-3l-5-5h-84z"/>
+  </g>
+</svg>

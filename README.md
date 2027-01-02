@@ -1,136 +1,103 @@
-<div align="center">
+<p align="center"><img src="docs/assets/banner.jpg" alt="XC3 · Xenoblade Chronicles 3 — Native PC Recompilation" width="640"></p>
 
-# Xenoblade Chronicles 3 · Nintendo Switch 2 Edition
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#status">Status</a> ·
+  <a href="docs/COMPATIBILITY.md">Compatibility</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="https://github.com/jacobswin/xc3-ns2-recomp/issues">Issues</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-**Ahead-of-Time (Static) Recompilation for Windows x86-64 · Native Vulkan Renderer**
+**XC3 Recomp** is a work-in-progress static recompilation of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition* **v3.0.0** for Windows x64. The launcher builds a native executable on your PC from your own copy of the game.
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg?style=flat-square)](LICENSE)
-[![Platform: Windows 10/11 x64](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6?style=flat-square)](#build-from-source)
-[![Graphics: Vulkan 1.3](https://img.shields.io/badge/Graphics-Vulkan%201.3-AC162C?style=flat-square)](docs/COMPATIBILITY.md)
+<p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="Xenoblade Chronicles 3 combat with English HUD (reference screenshot)"></p>
 
-[Releases](../../releases) · [Release notes](docs/RELEASE-NOTES.md) · [Compatibility](docs/COMPATIBILITY.md) · [Roadmap](TODO-XC3.md) · [Issues](../../issues)
-
-</div>
-
----
-
-An ahead-of-time ("static") recompilation of the **Nintendo Switch 2 program of *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition*** (v3.0.0) running natively on Windows x86-64 via Vulkan. **No emulator:** the game's original ARM64 NSO modules are lifted to C++, compiled natively, and linked against a lightweight Switch OS and NVN-to-Vulkan runtime layer.
+<p align="center"><img src="docs/assets/progress.svg" width="420" alt="34.0% · Development progress"></p>
 
 > [!IMPORTANT]
-> **This repository contains no game code, game assets, or cryptographic keys, and nothing here decrypts anything.**
-> Release packages ship only the open-source launcher, the generic runtime (`xc3_rt.dll`) and the build toolchain. Game-derived builds (`xc3_boot.exe`, lifted game code) and translated shader caches (`.spv`) are never distributed: they are built locally on your own PC from your own legally acquired copy of the game. A `.nup` is a plaintext container for an unencrypted dump; the launcher reads it as-is.
-> **Official releases are published exclusively on this repository's [Releases](../../releases) page.** Any third-party videos, file-sharing links or repacks bundling game files are completely unaffiliated with this project.
+> **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
 
-## Target Program
+> [!TIP]
+> **[Download 0.1.0 · Windows x64](https://github.com/jacobswin/xc3-ns2-recomp/releases/tag/v0.1.0)** · Choose `XC3-Recomp-0.1.0-Windows-x64.zip` under Assets. Verify it, extract the full archive to a fresh folder and run `xc3-launcher.exe`. Keep the old installation and saves.
 
-| Field | Detail |
-|---|---|
-| **Game** | *Xenoblade Chronicles 3 – Nintendo Switch 2 Edition*, v3.0.0 |
-| **Recompiled package** | ExeFS of the program package `040074F013262001` |
-| **Other packages used** | add-on content `010074F013263009` (the game's data, about 27 GB, **required**) · the four DLC add-ons `010074F013263001`–`4` (about 5 GB) |
-| **Status** | Boots, plays the opening and runs at a 60 fps target (Quality render mode on a laptop-class NVIDIA GPU, Native on stronger cards). This is a milestone, not a finished port |
-| **Hardware** | Vulkan 1.3 GPU with a current driver. Testing so far is limited; no per-vendor results are recorded yet. See [COMPATIBILITY.md](docs/COMPATIBILITY.md) |
-| **Small NVIDIA GPUs** | The game starts at native resolution. On a laptop-class NVIDIA GPU (about 52 fps in crowd scenes at native on an RTX 2000 Ada) pick **Quality** for the render quality in the F1 menu, or set `[upscale] render_quality = quality` in `nxrt.ini`: the 3D pass then renders at 1280x720 and holds 60 fps. Nothing in the launch environment forces it any more |
+## Features
 
----
+- **Build** · nxrecomp lifts ARM64 NSO modules to C++. Zig compiles and links them into `xc3_boot.exe` locally.
+- **Runtime** · `xc3_rt.dll` supplies NXRT services for input, storage and audio. The graphics layer maps NVN commands to Vulkan 1.3 and uses locally translated SPIR-V shaders.
+- **Launcher** · Coordinates setup and launch. Explore [F1 settings](docs/SETTINGS.md) for rendering options, including HDR on compatible displays.
 
-## Core Capabilities
+## Get started
 
-| Subsystem | Implementation |
-|---|---|
-| **Recompilation & link** | `nxrecomp` lifts the game's Switch 2 NSO modules to C++, linked natively with the bundled Zig toolchain |
-| **Graphics & upscaling** | NVN → Vulkan 1.3 replay; the game's shaders are translated offline to SPIR-V (about 89% extracted from the game files, the rest collected during setup and at run time); ASTC textures transcoded to BC7; built-in **TAAU**, optional **AMD FSR** and **NVIDIA DLSS** |
-| **Movies** | The game's films are decoded on the host (see [MEDIA.md](docs/MEDIA.md)) |
-| **Audio** | Software Opus + `nn::audio` routed to Windows XAudio2 |
-| **Input & UI** | Keyboard/mouse and gamepad, remappable; `F1` in-game settings overlay (display, upscaling, audio, controls); **A/B confirm-button swap**; launcher handles setup and options |
-| **Saves** | Written next to the launcher in `save/` |
+**Players** · Check [hardware compatibility](docs/COMPATIBILITY.md) and the [setup guide](https://github.com/jacobswin/xc3-ns2-recomp/blob/v0.1.0/docs/WINDOWS-PORTABLE.md). Only trust packages published on [this repository’s Releases page](https://github.com/jacobswin/xc3-ns2-recomp/releases).
 
----
-
-## Quick Start (Release Package)
-
-The release package is self-contained: no Visual Studio, Python, .NET or Zig installation is required.
-
-1. **Download and extract** the latest release archive from [Releases](../../releases/latest) into a clean folder.
-2. **Set up**: run `xc3-launcher.exe`, choose your own `.nup`, and press **Set up**. The launcher extracts the ExeFS and the add-on contents, lifts and compiles `xc3_boot.exe`, translates the game's shaders to SPIR-V and runs a short headless prefill. The first setup takes a long time; the step list and the log keep moving, it is not hung.
-3. **Play**: press **Play**.
+**Developers** · Start with Windows 10/11 x64, Vulkan 1.3, 16 GB or more of RAM and about 60 GB of free space. Follow the [toolchain guide](docs/ENVIRONMENT.md) and [build instructions](docs/BUILD.md).
 
 <details>
-<summary><strong>What you must supply, save locations, hotkeys and bug reports</strong></summary>
+<summary>Package IDs and PowerShell 7 commands</summary>
 
-| What | Where / Notes |
-|---|---|
-| **Your own `.nup`** (v3.0.0) | Chosen in the launcher; it must contain the add-on content `010074F013263009` (the game's data) |
-| **Upscaler DLLs** *(optional)* | TAAU works out of the box; for FSR 3 use **Launcher → Settings → Upscaler** to download AMD's official packages into `upscalers/` |
-| **Saves & config** | `save/`, `nxrt.ini` (runtime) and `controls.ini` (F1 overlay settings) next to the launcher |
-| **Disk & memory** | About 60 GB of free disk (the `.nup` is read-only, extraction is about 33 GB) and about 16 GB of RAM |
+Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `010074F013263001`–`4` (~5 GB)
+
+```powershell
+.\tools\setup\doctor.ps1
+.\tools\build\build-release.ps1
+```
+
+</details>
 
 * **In-game hotkeys**: `F1` settings overlay · `F10` FPS counter
 * **Reporting a bug**: follow the [reporting guidelines](CONTRIBUTING.md#reporting-a-problem). Include your build and GPU driver with short, redacted error excerpts only.
 
-</details>
+## Status
 
-Full walkthrough: [docs/QUICKSTART.md](docs/QUICKSTART.md).
+| Area | Share | Progress |
+| --- | ---: | :---: |
+| Native recompilation | 9.6% | ![52.5%](docs/assets/module-01.svg) |
+| Core game and DLC | 12.8% | ![39.2%](docs/assets/module-02.svg) |
+| Graphics rendering | 12.0% | ![30.0%](docs/assets/module-03.svg) |
+| Shaders and pipelines | 11.2% | ![39.2%](docs/assets/module-04.svg) |
+| Upscaling and AA | 6.4% | ![29.2%](docs/assets/module-05.svg) |
+| Frame generation | 5.6% | ![12.5%](docs/assets/module-06.svg) |
+| Frame pacing | 4.8% | ![20.8%](docs/assets/module-07.svg) |
+| Ultrawide and HUD | 4.8% | ![12.5%](docs/assets/module-08.svg) |
+| HDR and color | 4.0% | ![27.5%](docs/assets/module-09.svg) |
+| LOD and visuals | 4.0% | ![0.0%](docs/assets/module-10.svg) |
+| Controls and dynamic UI | 3.2% | ![45.0%](docs/assets/module-11.svg) |
+| Audio and languages | 3.2% | ![38.3%](docs/assets/module-12.svg) |
+| Save management | 2.8% | ![47.5%](docs/assets/module-13.svg) |
+| Mods | 2.8% | ![51.7%](docs/assets/module-14.svg) |
+| Launcher | 2.4% | ![70.0%](docs/assets/module-15.svg) |
+| Updates | 2.4% | ![38.3%](docs/assets/module-16.svg) |
+| Performance tools | 4.0% | ![19.2%](docs/assets/module-17.svg) |
+| Stability and CI | 4.0% | ![45.8%](docs/assets/module-18.svg) |
 
----
+[Scoring and evidence](docs/STATUS.md) · v0.1.0 · Includes development branches and one Windows play report.
+
+A tester reported smooth play with RC1 on Windows 11 and an RTX 5080. The final build uses the same runtime. Other hardware, the full story and expansion content need more testing.
+
+**[Next milestones](docs/NEXT.md)** · Incremental upgrades, issue reports, independent confirm buttons and controller diagrams.
+
+## FAQ
+
+**Can I download a ready-to-play game?**
+
+No. This project supplies tools and a runtime. The executable and shader cache are generated locally.
+
+**Where do I report a problem?**
+
+Check [troubleshooting](docs/TROUBLESHOOTING.md) first. Include the commit, GPU, driver and steps to reproduce in an issue. Remove private paths and game data from any excerpts.
 
 ## Architecture
 
-```
-ExeFS (NSO) ──nxrecomp lift──▶ C++ ──Zig──▶ module libs ──┐
-                                                           ├──▶ xc3_boot.exe + xc3_rt.dll
-Runtime (fefw-recomp: NVN, hid, fs, audio, kernel, F1 UI) ─┘
-        │
-        └──▶ Vulkan 1.3 replay ──▶ SPIR-V cache (offline translation of the game's shaders)
-```
+<img src="docs/assets/pipeline.svg" width="100%" alt="Local build and rendering paths">
 
-The generic Switch/NVN layer lives in `third_party/fefw-recomp/`, while everything specific to this game (lift sites, boot glue, audio/Opus shims, the launcher, shader tooling) lives in `xc3/`, `launcher/` and `tools/`. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Field guide
+[Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Media](docs/MEDIA.md) · [Mods](docs/MODS.md) · [Invariants](docs/INVARIANTS.md) · [Release notes](https://github.com/jacobswin/xc3-ns2-recomp/releases) · [Issues](https://github.com/jacobswin/xc3-ns2-recomp/issues)
 
-## Build from Source
+## Credits and legal notice
 
-Requirements: **Windows 10/11 x64**, a **Vulkan 1.3 GPU**, **16 GB+ RAM**, **about 60 GB of free disk**, and the toolchain described in [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) (Visual Studio Build Tools, CMake + Ninja, Zig, Vulkan SDK, Python 3.12+, PowerShell 7, and Node.js + Rust for the launcher). Full steps: [docs/BUILD.md](docs/BUILD.md).
+Based on the work of [eyeshield117](https://github.com/eyeshield117) and upstream contributors.
 
-```powershell
-# Check what this machine is missing
-.\tools\setup\doctor.ps1
-
-# Build the runtime DLL and the Zig-linked boot executable -> xc3\build\release
-.\tools\build\build-release.ps1
-
-# Assemble the portable package (launcher + runtime + tools) and zip it
-.\tools\build\make-package.ps1 -Out dist\XC3-package
-.\tools\build\zip-package.ps1 -Package dist\XC3-package -OutDir dist
-```
-
-The game's own data (ExeFS, add-on contents) always comes from your `.nup` through the launcher or `tools/setup/xc3_setup.py`; it is never part of the checkout.
-
----
-
-## Repository Layout
-
-| Path | Description |
-|---|---|
-| [`xc3/`](xc3/) | Game-specific code: hook/site tables (`sites/`), boot glue (`src/`), module config (`recomp/`), split-DLL build (`release/`) |
-| [`launcher/`](launcher/README.md) | Windows Tauri + JS launcher (`.nup` unpacker, setup runner, settings UI, FSR downloader) |
-| [`third_party/fefw-recomp/`](third_party/fefw-recomp/MODIFICATIONS.md) | Switch OS and NVN → Vulkan runtime fork (patch log in `MODIFICATIONS.md`) |
-| [`tools/`](tools/README.md) | Build, setup, shader, run and analysis tooling |
-| [`config/`](config/) | Runtime configuration schema, install ini template and dev run profiles |
-| [`docs/`](docs/) | Guides, architecture, compatibility and release notes |
-| [`licenses/`](licenses/) & [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Third-party licences |
-
-## Documentation
-
-| Category | Documents |
-|---|---|
-| **Getting started** | [QUICKSTART.md](docs/QUICKSTART.md) · [COMPATIBILITY.md](docs/COMPATIBILITY.md) · [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · [SETTINGS.md](docs/SETTINGS.md) |
-| **Building & internals** | [BUILD.md](docs/BUILD.md) · [ENVIRONMENT.md](docs/ENVIRONMENT.md) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [MEDIA.md](docs/MEDIA.md) |
-| **Governance & history** | [INVARIANTS.md](docs/INVARIANTS.md) · [RELEASE-NOTES.md](docs/RELEASE-NOTES.md) · [TODO-XC3.md](TODO-XC3.md) |
-
----
-
-## Credits & Legal Notice
-
-* **[nxrecomp](https://github.com/drakolordx7/nxrecomp)**: static ARM64 → C++ recompiler
 * **[weile10000/xc2-ns2-recomp](https://github.com/weile10000/xc2-ns2-recomp)** (GPL-3.0-or-later): the *Xenoblade Chronicles 2 – Nintendo Switch 2 Edition* static recompilation this project descends from (through the *Xenoblade Chronicles: Definitive Edition – Nintendo Switch 2 Edition* port). The launcher, the setup and packaging flow, the runtime integration and most of the tooling come from it
 * **[drakolordx7/nxrecomp](https://github.com/drakolordx7/nxrecomp)**: static ARM64 → C++ recompiler
 * **`Goldoire/fefw-recomp`** *(upstream repository no longer available)*: base Switch runtime, NVN → Vulkan replay and shader pipeline; the vendored fork, with its patch log, is kept in [`third_party/fefw-recomp/`](third_party/fefw-recomp/MODIFICATIONS.md)

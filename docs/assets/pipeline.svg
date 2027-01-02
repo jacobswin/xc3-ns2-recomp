@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 176" font-family="Arial, sans-serif" text-anchor="middle"><rect width="840" height="176" rx="16" fill="#091e32"/>
+<rect x="25" y="22" width="172" height="56" rx="10" fill="#112d45" stroke="#ff899b"/><text x="111" y="57" fill="#ff899b" font-size="21">ARM64 NSO</text><path d="M200 50h26m-7 -6 7 6 -7 6" stroke="#ff899b" stroke-width="2" fill="none"/>
+<rect x="231" y="22" width="172" height="56" rx="10" fill="#112d45" stroke="#ff899b"/><text x="317" y="57" fill="#ff899b" font-size="21">nxrecomp</text><path d="M406 50h26m-7 -6 7 6 -7 6" stroke="#ff899b" stroke-width="2" fill="none"/>
+<rect x="437" y="22" width="172" height="56" rx="10" fill="#112d45" stroke="#ff899b"/><text x="523" y="57" fill="#ff899b" font-size="21">C++ / Zig</text><path d="M612 50h26m-7 -6 7 6 -7 6" stroke="#ff899b" stroke-width="2" fill="none"/>
+<rect x="643" y="22" width="172" height="56" rx="10" fill="#112d45" stroke="#ff899b"/><text x="729" y="57" fill="#ff899b" font-size="21">xc3_boot.exe</text>
+<rect x="25" y="98" width="172" height="56" rx="10" fill="#112d45" stroke="#69dcff"/><text x="111" y="133" fill="#69dcff" font-size="21">NVN</text><path d="M200 126h26m-7 -6 7 6 -7 6" stroke="#69dcff" stroke-width="2" fill="none"/>
+<rect x="231" y="98" width="172" height="56" rx="10" fill="#112d45" stroke="#69dcff"/><text x="317" y="133" fill="#69dcff" font-size="21">NXRT</text><path d="M406 126h26m-7 -6 7 6 -7 6" stroke="#69dcff" stroke-width="2" fill="none"/>
+<rect x="437" y="98" width="172" height="56" rx="10" fill="#112d45" stroke="#69dcff"/><text x="523" y="133" fill="#69dcff" font-size="21">Vulkan 1.3</text><path d="M612 126h26m-7 -6 7 6 -7 6" stroke="#69dcff" stroke-width="2" fill="none"/>
+<rect x="643" y="98" width="172" height="56" rx="10" fill="#112d45" stroke="#69dcff"/><text x="729" y="133" fill="#69dcff" font-size="21">GPU</text>
+</svg>
