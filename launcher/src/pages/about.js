@@ -1,4 +1,4 @@
-﻿import { getVersion } from '@tauri-apps/api/app';
+import { getVersion } from '@tauri-apps/api/app';
 import { api, esc, icon, refreshIcons, toast } from '../util.js';
 import { t, getLang } from '../i18n.js';
 import { diagnostics, issueDraft, TEXT_LIMIT } from '../diagnostic-report.js';
@@ -57,7 +57,7 @@ function renderDiagnostics(host, version, revision) {
   };
   const l = strings[getLang()] || strings.en;
   const n = diagnostics.notes, phase = diagnostics.phase, report = diagnostics.report();
-  const field = (id, label, value, size, large = false) => 
+  const field = (id, label, value, size, large = false) =>
     '<label class="stack" for="'+id+'"><span>'+esc(label)+'</span>'+
     (large ? '<textarea id="'+id+'" rows="4" maxlength="'+size+'">'+esc(value)+'</textarea>'
       : '<input id="'+id+'" maxlength="'+size+'" value="'+esc(value)+'" />')+'</label>';
