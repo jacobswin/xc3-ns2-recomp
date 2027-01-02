@@ -4,7 +4,13 @@
 
 The development branch contains the launcher, controller and update changes. The checks below use only source, virtual devices and synthetic fixtures. Windows 11 gameplay, GPU performance and real controller behavior still need local verification. No game data, private keys, saves or translated game modules were used.
 
-## Windows checks on 534c241 · 最新验证
+## Software Vulkan on Windows · Windows 软件图形测试
+
+[Validation run on b1acae7](https://github.com/jacobswin/xc3-ns2-recomp/actions/runs/53227510138/job/164832569658) passed all 17 graphics groups with a pinned Lavapipe software Vulkan driver and the Khronos validation layer. This branch brings the same tests into the integrated launcher tree. CI checks the test inventory and requires every group. A physical GPU, display behavior, DLSS and frame generation still require separate hardware testing.
+
+Windows 托管机原先缺少 Vulkan 环境。提供经过哈希验证的测试驱动后，还修正了异步截图读取时序、队列同步、悬停用例缺少实际面板，以及合成纹理与测试平台布局不一致的问题。图形用例全部纳入必检，保留集成分支的 XC3 附加内容测试。软件驱动只安装在一次性 CI 机器。以下旧快照保留当时的测试数字。
+
+## Windows checks on 534c241 · 历史验证
 
 | Check | Result |
 |---|---|

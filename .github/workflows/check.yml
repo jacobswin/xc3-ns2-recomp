@@ -113,9 +113,16 @@ jobs:
         shell: pwsh
         run: |
           $vulkan = Get-Content tools/ci/ctest_vulkan.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
-          if (!$vulkan) { throw 'Missing Vulkan test list' }
+          if ($vulkan.Count -lt 17 -or ($vulkan -notmatch '^gfx_[a-z0-9_]+$') -or
+              ($vulkan | Sort-Object -Unique).Count -ne $vulkan.Count) { throw 'Invalid Vulkan test list' }
           $re = '^(' + ($vulkan -join '|') + ')$'
           $rt = Join-Path $PWD 'third_party/fefw-recomp/runtime'
+          $inventory = ctest --test-dir "$rt/build/release" -R $re --show-only=json-v1 | Out-String
+          if ($LASTEXITCODE) { throw 'Cannot inspect the Vulkan test inventory' }
+          $registered = @((ConvertFrom-Json $inventory).tests | ForEach-Object { $_.name })
+          if (!$registered -or (Compare-Object $vulkan $registered -CaseSensitive)) {
+            throw 'One or more required Vulkan groups are missing'
+          }
           cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -R ""$re"" --no-tests=error --output-on-failure --test-output-size-failed 8192 --timeout 120"
           exit $LASTEXITCODE
       - name: Compiler cache statistics
@@ -169,7 +176,7 @@ jobs:
 
   portable-shaders:
     name: Build and test standalone Windows shader tools
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/windows-validation' || github.ref == 'refs/heads/feature/launcher-workspace' || github.ref == 'refs/heads/feature/next-stage-integration' || startsWith(github.ref, 'refs/heads/feature/v0.'))
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/windows-validation' || github.ref == 'refs/heads/feature/launcher-workspace' || github.ref == 'refs/heads/feature/next-stage-integration' || github.ref == 'refs/heads/feature/verified-portable-updates' || startsWith(github.ref, 'refs/heads/feature/v0.'))
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
