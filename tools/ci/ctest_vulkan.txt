@@ -1,0 +1,18 @@
+# The software Vulkan job runs these groups after verifying the ICD and Khronos layer. All are mandatory.
+gfx_device
+gfx_nvn_dlss
+gfx_nvn_mask_clear
+gfx_nvn_pool_import
+gfx_nvn_present_pass
+gfx_nvn_prewarm
+gfx_nvn_scene_clear
+gfx_nvn_scene_state
+gfx_nvn_scene_texture
+gfx_nvn_shaderint
+gfx_nvn_subgroup
+gfx_nvn_texgpu
+gfx_overlay
+gfx_pacing
+gfx_platform
+gfx_present
+gfx_scene
