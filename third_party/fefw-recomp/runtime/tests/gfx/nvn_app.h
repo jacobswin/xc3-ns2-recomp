@@ -22,6 +22,7 @@
 #include "nxrt/nvn_backend.h"
 #include "nvn_abi.h"
 #include "nvn_gpu.h"
+#include "nvn_gpu_internal.h"
 #include "project_root.h"
 #include "nvn_shaders.h"
 #include "test_framework.h"
@@ -182,6 +183,7 @@ public:
         pool_main = make_pool(64u << 20);
         pool_cmd = make_pool(4u << 20);
         pool_desc = make_pool(1u << 20);
+        if (!pool_main || !pool_cmd || !pool_desc) { error = "memory pool"; return false; }
         control_mem.assign(1u << 20, 0);
 
         // descriptor pools
@@ -382,6 +384,14 @@ public:
     void shutdown() {
         if (!dev) return;
         if (queue && ok) api.nvnQueueFinish(queue.get());
+        // A backend shutdown releases GPU imports but does not unregister
+        // guest memory pools. A later test can reuse these host addresses,
+        // leaving an old, smaller range inside its readback buffer's pool.
+        if (tex_pool) api.nvnTexturePoolFinalize(tex_pool.get());
+        if (smp_pool) api.nvnSamplerPoolFinalize(smp_pool.get());
+        for (auto* p : {pool_main.get(), pool_cmd.get(), pool_desc.get()})
+            if (p) api.nvnMemoryPoolFinalize(p->obj.get());
+        nxrt::nvn::be::gpu::run_on_render_thread([] { nxrt::nvn::be::gpu::flush_deferred_destroys(); });
         nxrt::nvn::shutdown_backend();
         rend.reset();
         dev.reset();

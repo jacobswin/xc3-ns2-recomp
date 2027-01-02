@@ -535,6 +535,21 @@ NXTEST(constant_picture_fills_the_output) {
     CHECK_EQ(v.errors, 0ull);
 }
 
+NXTEST(shutdown_unregisters_host_ranges_before_the_next_readback) {
+    App app;
+    REQUIRE(app.init());
+    std::vector<uint64_t> addresses;
+    for (auto* p : {app.pool_main.get(), app.pool_cmd.get(), app.pool_desc.get()}) {
+        const auto base = app.api.nvnMemoryPoolGetBufferAddress(p->obj.get());
+        for (auto address : {base, base + p->size() - 1}) {
+            REQUIRE(be::pool_lookup(address).pool != nullptr);
+            addresses.push_back(address);
+        }
+    }
+    app.shutdown();
+    for (auto address : addresses) CHECK(be::pool_lookup(address).pool == nullptr);
+}
+
 NXTEST(output_region_follows_the_network_size_and_base) {
     App app;
     App::Opts o;

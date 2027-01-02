@@ -125,6 +125,13 @@ jobs:
           }
           cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -R ""$re"" --no-tests=error --output-on-failure --test-output-size-failed 8192 --timeout 120"
           exit $LASTEXITCODE
+      - name: Repeat the synthetic readback group to catch address reuse
+        if: steps.scope.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          $rt = Join-Path $PWD 'third_party/fefw-recomp/runtime'
+          cmd /c "call ""$rt\scripts\env.cmd"" && ctest --test-dir ""$rt\build\release"" -R ""^gfx_nvn_dlss$"" --no-tests=error --repeat until-fail:5 --output-on-failure --timeout 120"
+          exit $LASTEXITCODE
       - name: Compiler cache statistics
         if: always() && steps.scope.outputs.run == 'true'
         shell: pwsh
