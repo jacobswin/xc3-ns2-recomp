@@ -54,6 +54,17 @@ if (!$probe -or !(Test-Path -LiteralPath "$sdkBin/VkLayer_khronos_validation.jso
 }
 $env:VK_DRIVER_FILES = $icd
 $env:VK_LAYER_PATH = $sdkBin
+# The Windows loader ignores environment-based discovery in elevated
+# processes. Register these two manifests in this disposable VM only. The
+# pinned SDK may already have registered the layer for us.
+function Register-TestManifest([string]$Kind, [string]$Manifest) {
+    $root = "HKLM:\SOFTWARE\Khronos\Vulkan\$Kind"
+    if (!(Test-Path -LiteralPath $root)) { New-Item -Path $root -Force | Out-Null }
+    $path = (Resolve-Path -LiteralPath $Manifest).Path
+    New-ItemProperty -LiteralPath $root -Name $path -PropertyType DWord -Value 0 -Force | Out-Null
+}
+Register-TestManifest 'Drivers' $icd
+Register-TestManifest 'ExplicitLayers' "$sdkBin/VkLayer_khronos_validation.json"
 $summary = & $probe --summary 2>&1 | Out-String
 $summary
 if ($LASTEXITCODE -ne 0 -or $summary -notmatch 'llvmpipe' -or $summary -notmatch 'VK_LAYER_KHRONOS_validation') {
