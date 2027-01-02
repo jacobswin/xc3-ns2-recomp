@@ -96,11 +96,11 @@ def test(browser, mode):
         expect(page.locator(".build-tag code")).to_have_text(revision[:7])
     assert page.evaluate("window.updateRequests") == []
     if mode == "cancel":
-        page.evaluate("window.release = '0.1.0'")
+        page.evaluate("window.release = '0.1.1'")
         page.click("[data-page=updates]")
         expect(page.locator("#auto")).to_have_count(0)
         page.click("#check")
-        expect(page.locator("#release")).to_contain_text("v0.1.0")
+        expect(page.locator("#release")).to_contain_text("v0.1.1")
         expect(page.locator("#upgrade")).to_have_count(0)
         page.click("#release")
         assert page.evaluate("window.calls.at(-1)") == ["open_stable_release"]

@@ -170,7 +170,14 @@ def artwork(page):
     expect(page.get_by_text("Could not save artwork.", exact=False)).to_be_visible()
     assert page.evaluate("localStorage.wallpaper") == original
     page.evaluate("window.failArt=false")
-    picker.set_input_files(next((DIST / "assets").glob("icon-*.png")))
+    # The Vite filename depends on the source and content hash. Use the actual packaged favicon.
+    favicon = page.locator('link[rel="icon"]').evaluate("el => el.href")
+    symbol = page.locator("#nav .app-symbol")
+    expect(symbol).to_have_js_property("src", favicon)
+    expect(symbol).to_have_js_property("naturalWidth", 256)
+    png = DIST / "assets" / Path(urlparse(favicon).path).name
+    assert png.read_bytes() == (DIST.parent / "src-tauri/icons/128x128@2x.png").read_bytes()
+    picker.set_input_files(png)
     page.wait_for_function("prior => localStorage.wallpaper !== prior", arg=original)
     png_copy = page.evaluate("localStorage.wallpaper")
     picker.set_input_files({"name":"local.jpg", "mimeType":"image/jpeg", "buffer":base64.b64decode(original)})
