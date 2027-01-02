@@ -13,13 +13,13 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="异度神剑 3 英文战斗界面参考图"></p>
 
-<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="27.9% · 开发进度"></p>
+<p align="center"><img src="docs/assets/progress-zh.svg" width="420" alt="34.0% · 开发进度"></p>
 
 > [!IMPORTANT]
 > **仓库不包含游戏文件。** 请使用本人合法购买并自行转储的未加密游戏。启动器直接读取明文 `.nup` 容器，不提供解密功能。游戏文件、密钥、生成的代码和游戏程序、着色器缓存及存档只留在本机，禁止上传至问题报告、GitHub 或 Cloud。
 
-> [!WARNING]
-> 本分支尚无通过验收的发行版。Windows 上的安装、渲染与实际游玩仍需验证。
+> [!TIP]
+> **[下载 0.1.0 · Windows x64](https://github.com/jacobswin/xc3-ns2-recomp/releases/tag/v0.1.0)** · 在 Assets 选择 `XC3-Recomp-0.1.0-Windows-x64.zip`，校验后完整解压到新目录，运行 `xc3-launcher.exe`。保留旧安装与存档。
 
 ## 功能
 
@@ -29,7 +29,7 @@
 
 ## 快速开始
 
-**玩家** · 先查看[硬件兼容性](docs/COMPATIBILITY.md)和[设置指南](docs/QUICKSTART.md)。请仅信任[本仓库发布页](https://github.com/jacobswin/xc3-ns2-recomp/releases)提供的软件包。
+**玩家** · 先查看[硬件兼容性](docs/COMPATIBILITY.md)和[设置指南](https://github.com/jacobswin/xc3-ns2-recomp/blob/v0.1.0/docs/WINDOWS-PORTABLE.md)。请仅信任[本仓库发布页](https://github.com/jacobswin/xc3-ns2-recomp/releases)提供的软件包。
 
 **开发者** · 准备 Windows 10/11 x64、支持 Vulkan 1.3 的显卡、至少 16 GB 内存和约 60 GB 可用空间。按[工具链指南](docs/ENVIRONMENT.md)和[构建说明](docs/BUILD.md)配置环境。
 
@@ -49,32 +49,30 @@
 
 | 项目模块 | 权重 | 功能进度 |
 | --- | ---: | :---: |
-| 原生转译与运行时 | 9.6% | ![40.0%](docs/assets/module-01.svg) |
-| 核心游戏与 DLC | 12.8% | ![25.0%](docs/assets/module-02.svg) |
-| 图形渲染 | 12.0% | ![25.0%](docs/assets/module-03.svg) |
-| 着色器与管线 | 11.2% | ![29.2%](docs/assets/module-04.svg) |
+| 原生转译与运行时 | 9.6% | ![52.5%](docs/assets/module-01.svg) |
+| 核心游戏与 DLC | 12.8% | ![39.2%](docs/assets/module-02.svg) |
+| 图形渲染 | 12.0% | ![30.0%](docs/assets/module-03.svg) |
+| 着色器与管线 | 11.2% | ![39.2%](docs/assets/module-04.svg) |
 | 超分与抗锯齿 | 6.4% | ![29.2%](docs/assets/module-05.svg) |
 | 帧生成与低延迟 | 5.6% | ![12.5%](docs/assets/module-06.svg) |
 | 帧率与游戏速度 | 4.8% | ![20.8%](docs/assets/module-07.svg) |
 | 超宽屏与 HUD | 4.8% | ![12.5%](docs/assets/module-08.svg) |
 | HDR 与色彩 | 4.0% | ![27.5%](docs/assets/module-09.svg) |
 | 远景与画质增强 | 4.0% | ![0.0%](docs/assets/module-10.svg) |
-| 输入与动态界面 | 3.2% | ![40.8%](docs/assets/module-11.svg) |
-| 音频与语言 | 3.2% | ![33.3%](docs/assets/module-12.svg) |
+| 输入与动态界面 | 3.2% | ![45.0%](docs/assets/module-11.svg) |
+| 音频与语言 | 3.2% | ![38.3%](docs/assets/module-12.svg) |
 | 存档管理 | 2.8% | ![47.5%](docs/assets/module-13.svg) |
 | 模组管理 | 2.8% | ![51.7%](docs/assets/module-14.svg) |
-| 启动器 | 2.4% | ![49.2%](docs/assets/module-15.svg) |
-| 自动更新 | 2.4% | ![36.7%](docs/assets/module-16.svg) |
+| 启动器 | 2.4% | ![70.0%](docs/assets/module-15.svg) |
+| 自动更新 | 2.4% | ![38.3%](docs/assets/module-16.svg) |
 | 性能监控 | 4.0% | ![19.2%](docs/assets/module-17.svg) |
-| 稳定性与兼容性 | 4.0% | ![32.5%](docs/assets/module-18.svg) |
+| 稳定性与兼容性 | 4.0% | ![45.8%](docs/assets/module-18.svg) |
 
-[评分与依据](docs/STATUS.md) · 包含开发分支，Windows 实机游玩尚待验证。
+[评分与依据](docs/STATUS.md) · v0.1.0 · 含开发分支及一份 Windows 实机游玩反馈。
 
-Cloud 已验证手柄选择和重映射、存档轮换、模组冲突、帧时间统计和双语启动器的部分行为。[验证记录](docs/VALIDATION.md)单独列出 Windows 与显卡实测要求。
+Windows 11 与 RTX 5080 上已有 RC1 流畅游玩的反馈。正式版沿用相同的运行时。其他硬件、全流程和扩展剧情仍需验证。
 
-**P0** · 在 Windows 上验证内存别名映射、重启后 F1 设置保留及 HDR 适配器选择。发布前完整测试从配置到首次启动的流程。
-
-**后续** · 在可复现的场景中测量帧时间和画质，通过[开发路线图](TODO-XC3.md)跟踪兼容性与维护工作。
+**[后续开发](docs/NEXT.md)** · 增量升级、问题报告、独立确认键和手柄图示。
 
 ## 常见问题
 
@@ -91,7 +89,7 @@ Cloud 已验证手柄选择和重映射、存档轮换、模组冲突、帧时�
 <img src="docs/assets/pipeline.svg" width="100%" alt="本地编译与渲染流程">
 
 ## 文档导航
-[架构详解](docs/ARCHITECTURE.md) · [故障排查](docs/TROUBLESHOOTING.md) · [媒体](docs/MEDIA.md) · [模组](docs/MODS.md) · [运行约束](docs/INVARIANTS.md) · [版本记录](docs/RELEASE-NOTES.md) · [反馈问题](https://github.com/jacobswin/xc3-ns2-recomp/issues)
+[架构详解](docs/ARCHITECTURE.md) · [故障排查](docs/TROUBLESHOOTING.md) · [媒体](docs/MEDIA.md) · [模组](docs/MODS.md) · [运行约束](docs/INVARIANTS.md) · [版本记录](https://github.com/jacobswin/xc3-ns2-recomp/releases) · [反馈问题](https://github.com/jacobswin/xc3-ns2-recomp/issues)
 
 ## 致谢与法律声明
 
