@@ -12,7 +12,6 @@ code, .mono { font-family: var(--font-mono); font-size: var(--font-size-sm); }
 [data-lucide], svg.lucide { width: var(--icon-size); height: var(--icon-size); stroke-width: var(--icon-stroke); flex: none; }
 
 .brand { display: flex; align-items: center; gap: var(--space-3); font-family: var(--font-display); font-weight: var(--font-weight-bold); }
-.brand .mark { color: var(--color-accent); }
 
 .nav-item {
   display: flex;
@@ -218,7 +217,6 @@ progress::-webkit-progress-value { background: var(--color-accent); }
 .tools { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); align-items: start; font-size: var(--font-size-sm); }
 .tools .bad { color: var(--color-danger); }
 .tools .ok { color: var(--color-ok); }
-.brand img.mark { width: 28px; height: 28px; border-radius: 7px; }
 .notes { background: var(--color-surface-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
   padding: var(--space-3); max-height: 220px; overflow: auto; font-size: var(--font-size-sm); color: var(--color-text-dim); }
 .nav-item.update-pill { color: var(--color-accent); border: 1px solid var(--color-accent); margin-top: var(--space-2); }

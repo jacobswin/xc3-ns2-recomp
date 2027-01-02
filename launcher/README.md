@@ -9,7 +9,7 @@ files and never writes to your .nup. It unpacks your own `.nup` into the install
 - Setup state is read from `<install>/setup/status.json`, so a paused setup continues where it stopped. The full log is `setup.log`
   in the same folder.
 - Settings edit `nxrt.ini` in the install folder (graphics, upscaler, frame rate); `launch.env` is read at Play.
-- The icon is drawn by `icon/make_icon.py` (no outside artwork); `npx tauri icon icon/icon.png -o src-tauri/icons` makes the sizes.
+- Edit the original vector mark in `icon/xc3.svg` and run `npm run icons` from `launcher/`. Tauri generates the native window and EXE icons. The sidebar and favicon reuse the bundled 256 px PNG. Verify with `npm run icons -- --check`.
 
 ### Launcher artwork
 

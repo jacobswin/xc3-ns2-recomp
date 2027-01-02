@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+  <title>XC3 Recomp</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2=".3" y2="1">
+      <stop stop-color="#162f58"/>
+      <stop offset=".56" stop-color="#040e26"/>
+      <stop offset="1" stop-color="#123976"/>
+    </linearGradient>
+    <linearGradient id="silver" x2=".23" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".5" stop-color="#f4faff"/>
+      <stop offset="1" stop-color="#94b6e2"/>
+    </linearGradient>
+    <linearGradient id="red" x2=".15" y2="1">
+      <stop stop-color="#ff6346"/>
+      <stop offset=".4" stop-color="#ff2347"/>
+      <stop offset="1" stop-color="#db0038"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#night)"/>
+  <g fill="url(#silver)">
+    <path transform="translate(2 0) scale(.85 1)" d="M23 63H79Q68 68 73 86L78 105 104 74Q109 67 100 65L145 50Q129 60 113 79L83 118 100 169Q104 177 113 180H60Q72 174 68 161L62 143 9 207 56 125 40 81Q36 69 23 63Z"/>
+    <path transform="translate(4 0) scale(.935 1)" d="M170 61 157 104C155 71 132 75 118 114 105 153 118 171 151 139L132 174C76 200 76 113 117 77 139 58 154 73 170 61Z"/>
+  </g>
+  <path fill="url(#red)" d="M164 92C187 41 252 34 237 81 232 96 214 110 199 118 246 120 209 173 130 217 184 167 218 122 148 148L156 126C232 79 222 54 164 92Z"/>
+  <path fill="#ff2446" d="M33 212Q121 184 229 179 132 194 33 212"/>
+</svg>

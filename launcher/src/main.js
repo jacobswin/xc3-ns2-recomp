@@ -1,4 +1,5 @@
 import './theme.css';
+import appIcon from "../src-tauri/icons/128x128@2x.png";
 import { version } from '../package.json';
 import {loadWallpaper} from './wallpaper.js';
 import { startNavigation } from './pad-navigation.js';
@@ -49,12 +50,7 @@ const ctx = {
 function drawNav() {
   nav.innerHTML =
     `<div class="brand">
-      <svg class="app-symbol" viewBox="0 0 44 44" aria-hidden="true" fill="none">
-        <defs><linearGradient id="ice" x1="0" y1="0" x2="0.75" y2="1"><stop stop-color="#56c5ff"/><stop offset="1" stop-color="#234ef4"/></linearGradient></defs>
-        <rect x="1" y="1" width="42" height="42" rx="12" fill="url(#ice)"/>
-        <path d="M6.5 31.5 20 10a2 2 0 0 1 3.4 0l4.3 7-4.6 7-2.1-3.4-6.8 10.9Z" fill="white"/>
-        <path d="m18.5 31.5 10.2-16 9.5 16h-7.4l-2.3-4.1-2.6 4.1Z" fill="#b6e9ff"/>
-      </svg>
+      <img class="app-symbol" src="${appIcon}" alt="" />
       <div class="name"><strong>XC3</strong><small>Recomp</small></div>
     </div>` +
     Object.entries(PAGES)
