@@ -96,6 +96,7 @@ def suite(browser):
     expect(page.locator('#portable-confirm')).to_have_count(0)
     page.click('#portable-preview')
     expect(page.locator('#portable-confirm')).to_be_enabled()
+    expect(page.locator('#view')).to_contain_text('Finish upgrade')
     page.once('dialog', lambda dialog: dialog.dismiss())
     page.click('#portable-confirm')
     assert page.evaluate("window.nextCommands.filter(c=>c[0]==='portable_handoff')") == []
@@ -112,6 +113,13 @@ def suite(browser):
     page.click('#portable-archive-confirm')
     expect(page.locator('#portable-archive-confirm')).to_have_count(0)
     assert page.evaluate("window.nextCommands.filter(c=>c[0]==='portable_archive_confirm')") == [['portable_archive_confirm']]
+    page.click('#portable-rollback')
+    expect(page.locator('#portable-confirm')).to_be_enabled()
+    expect(page.locator('#view')).to_contain_text('Finish upgrade')
+    expect(page.locator('#view')).to_contain_text('Setup')
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    page.click('#portable-confirm')
+    assert page.evaluate("window.nextCommands.filter(c=>c[0]==='portable_handoff')") == [['portable_handoff',False]]
     assert not errors and not blocked, (errors, blocked)
     page.close()
 
