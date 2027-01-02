@@ -371,7 +371,10 @@ public:
         uint32_t w = 0, h = 0;
         rend->capture_next_frame(px, &w, &h);
         api.nvnQueuePresentTexture(queue.get(), window.get(), idx);
-        return w == width && h == height && !px->empty();
+        // Present can enqueue work. Drain the render queue before reading
+        // the capture or letting the stack-backed dimensions expire.
+        finish();
+        return w == width && h == height && px->size() == static_cast<size_t>(w) * h * 4;
     }
 
     nxrt::gfx::ValidationStats validation() const { return dev->validation_stats(); }

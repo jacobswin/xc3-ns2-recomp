@@ -47,10 +47,12 @@ inline void print_result(const char* what, const SceneRunResult& r) {
 
 inline bool capture_scene(SceneRunDesc d, std::vector<uint8_t>* px, uint32_t* w, uint32_t* h, SceneRunResult* out = nullptr) {
     const std::string tmp = "capture_tmp.png";
+    std::remove(tmp.c_str());   // never compare a stale shot from a prior scene
     d.screenshot_frame = 60;
     d.screenshot_path = tmp;
     d.frames = 61;
     const SceneRunResult r = run_scene(d);
+    wait_screenshot_writes();
     if (out) *out = r;
     if (!r.ok) {
         std::printf("    run failed: %s\n", r.error.c_str());
