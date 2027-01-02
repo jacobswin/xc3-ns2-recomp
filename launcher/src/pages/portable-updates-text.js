@@ -23,7 +23,8 @@ export const portableText = lang => /^zh/.test(lang) ? {
   counts: (a,r,d) => '新增 ' + a + ' · 替换 ' + r + ' · 移除 ' + d,
   list: (shown,total) => '受管更改（显示 ' + shown + '/' + total + ' 项）',
   caveat: '当前需下载完整 ZIP，安装时仅替换变更文件。不验证时不执行。原签名启动器升级路径不受影响。',
-  rollbackNote: '回滚仅还原受管包文件，不撤销之后的 Setup 生成内容。',
+  rollbackNote: '回滚仅还原受管包文件，不恢复 Finish upgrade 之后重新生成的本机程序、DLL、构建清单或缓存。回滚后，请先进入旧版 Setup，按提示完成必要重建，确认全部就绪后才能游玩。',
+  snapshotNote: '运行 Finish upgrade 前，如需完整恢复旧版，请保留同一时点的完整安装快照（程序、版本标记、构建清单、缓存、配置），并单独备份每个独立 Profile 的存档。仅保留交易备份不能撤销 Setup 或游戏对存档的后续修改。',
   pending: '交易备份将保留；验收后可在本页归档已完成交易，再开始下一次升级。'
 } : {
   title: 'Incremental portable package',
@@ -48,7 +49,8 @@ export const portableText = lang => /^zh/.test(lang) ? {
   counts: (a,r,d) => 'Add ' + a + ' · Replace ' + r + ' · Remove ' + d,
   list: (shown,total) => 'Managed changes (' + shown + '/' + total + ' shown)',
   caveat: 'Full ZIP download is required; only changed files are installed. No install without verification. The signed launcher updater is unchanged.',
-  rollbackNote: 'Rollback restores packaged files only; it does not undo a later Setup rebuild.',
+  rollbackNote: 'Rollback restores packaged files only, not the generated executable, DLLs, build manifest or cache changed by a later Finish upgrade. After rollback, open the old Setup and finish any required rebuild before Play.',
+  snapshotNote: 'Before Finish upgrade, keep a consistent full installation snapshot (program, version markers, build manifest, cache and settings) if you need complete restoration, plus separate backups of each independent save profile. Transaction backups alone cannot undo Setup or later save changes.',
   pending: 'Backups are retained. After accepting the result, archive the completed transaction here before the next update.'
 };
 

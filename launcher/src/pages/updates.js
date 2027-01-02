@@ -129,6 +129,7 @@ function portableCard() {
         '<p>' + esc(plan.bundle) + '</p><p>SHA-256: <code style="overflow-wrap:anywhere">' + esc(plan.sha256) + '</code></p>') +
       '<p><strong>' + esc(text.counts(report.added, report.replaced, report.removed)) + '</strong></p>' +
       '<p>' + esc(text.preserved) + '</p>' +
+      (!plan.rollback ? '<p><strong>' + esc(text.snapshotNote) + '</strong></p>' : '') +
       (!plan.rollback && report.potential_rebuild?.length ? '<p>' + esc(text.potential) + ' ' + esc(report.potential_rebuild.join(', ')) + '</p>' : '') +
       (total ? '<details><summary>' + esc(text.list(rows.length,total)) + '</summary><ul style="overflow-wrap:anywhere;max-height:18em;overflow:auto">' + list + '</ul></details>' +
         (blocked ? '<p role="status">' + esc(text.archiveBlocked) + '</p>' : '<button class="btn primary" id="portable-confirm" ' + disabled + '>' + esc(plan.rollback ? text.undo : text.apply) + '</button>') :
