@@ -1109,6 +1109,93 @@ fn play_on_start(args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>) ->
     args.iter().any(|arg| arg.as_ref() == "--play")
 }
 
+/// No device identifiers or system interrogation: only the compilation target.
+#[tauri::command]
+fn diagnostic_platform() -> &'static str {
+    std::env::consts::OS
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DiagnosticEvent {
+    #[serde(rename = "type")]
+    kind: String,
+    state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit_code: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crashed: Option<bool>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DiagnosticReport {
+    schema_version: u32,
+    version: String,
+    revision: String,
+    platform: String,
+    gpu_driver_version: Option<String>,
+    frame_time_ms: Option<f64>,
+    frame_time_source: Option<String>,
+    events: Vec<DiagnosticEvent>,
+    reproduction: String,
+    expected: String,
+}
+
+fn bounded_version(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 40 && s.contains('.') &&
+        s.bytes().all(|c| c.is_ascii_digit() || c == b'.')
+}
+
+fn valid_diagnostic(report: &DiagnosticReport) -> bool {
+    let ver = report.version.split_once("-rc.")
+        .map(|(v,rc)| bounded_version(v) && !rc.is_empty() && rc.len() <= 5 && rc.bytes().all(|x| x.is_ascii_digit()))
+        .unwrap_or_else(|| bounded_version(&report.version));
+    report.schema_version == 1 && (ver || report.version == "unknown") &&
+        (report.revision == "unknown" || ((7..=12).contains(&report.revision.len()) && report.revision.bytes().all(|x| x.is_ascii_hexdigit()))) &&
+        matches!(report.platform.as_str(), "windows" | "linux" | "macos" | "unknown") &&
+        report.gpu_driver_version.as_deref().map_or(true, bounded_version) &&
+        report.frame_time_ms.map_or(report.frame_time_source.is_none(), |x| x.is_finite() && x > 0.0 && x <= 10000.0 && report.frame_time_source.as_deref() == Some("user_observed")) &&
+        report.reproduction.chars().count() <= 1200 && report.expected.chars().count() <= 1200 &&
+        report.events.len() <= 64 && report.events.iter().all(|e| match e.kind.as_str() {
+            "setup" => matches!(e.state.as_str(), "running" | "done" | "cancelled" | "error") &&
+                e.stage.as_deref().map_or(true, |s| matches!(s,"doctor"|"sources"|"runtime"|"ingest"|"lift"|"link"|"shaders"|"done")) &&
+                e.error_code.as_deref() == (e.state == "error").then_some("SETUP_FAILED") &&
+                e.exit_code.is_none() && e.crashed.is_none(),
+            "game" => matches!(e.state.as_str(), "running" | "exited") &&
+                e.stage.is_none() && e.error_code.is_none() &&
+                (e.state != "running" || (e.exit_code.is_none() && e.crashed.is_none())) &&
+                (e.state != "exited" || e.crashed.is_some()),
+            _ => false,
+        })
+}
+
+/// User-selected, new local file only. Never read files or return a path.
+#[tauri::command]
+async fn diagnostic_export(app: AppHandle, report: String) -> Result<bool, String> {
+    use std::io::Write;
+    if report.len() > 32 * 1024 { return Err("Invalid diagnostic report".into()); }
+    let parsed: DiagnosticReport = serde_json::from_str(&report).map_err(|_| "Invalid diagnostic report")?;
+    if !valid_diagnostic(&parsed) { return Err("Invalid diagnostic report".into()); }
+    let Some(file) = app.dialog().file()
+        .set_title("Export diagnostic report (local only)")
+        .set_file_name("xc3-diagnostic.json")
+        .add_filter("JSON report", &["json"])
+        .blocking_save_file()
+    else { return Ok(false); };
+    let path = file.into_path().map_err(|_| "Unsupported destination")?;
+    if path.extension().and_then(|s| s.to_str()) != Some("json") {
+        return Err("Only JSON report files are supported".into());
+    }
+    let mut output = fs::OpenOptions::new().write(true).create_new(true).open(path)
+        .map_err(|_| "Cannot create diagnostic report; existing files are never overwritten")?;
+    output.write_all(report.as_bytes()).map_err(|_| "Could not write report")?;
+    Ok(true)
+}
+
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let play_on_start = cfg!(windows) && play_on_start(&args);
@@ -1148,6 +1235,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            diagnostic_platform,
+            diagnostic_export,
             manage_library,
             updater::launcher_update,
             updater::open_stable_release,

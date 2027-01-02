@@ -15,6 +15,7 @@ import * as setup from './pages/setup.js';
 import * as library from './pages/library.js';
 import * as updates from './pages/updates.js';
 import * as about from './pages/about.js';
+import { diagnostics } from './diagnostic-report.js';
 
 const PAGES = {
   play: { mod: play, key: 'nav.home', icon: 'house' },
@@ -143,12 +144,14 @@ async function go(page, opts = {}) {
 
 async function boot() {
   await listen('game-status', (ev) => {
+    diagnostics.game(ev.payload);
     gameRunning = ev.payload.state === 'running';
     updateStatus();
     statusHandler?.(ev.payload);
   });
   await listen('setup-status', (ev) => {
     const progress = ev.payload;
+    diagnostics.setup(progress);
     availability = progress.state === 'running' ? 'nav.installing'
       : progress.state === 'done' ? 'common.complete' : 'nav.incomplete';
     updateStatus();
