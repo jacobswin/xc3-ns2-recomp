@@ -6,7 +6,11 @@ base = Path(__file__).resolve().parent
 tables = ['| Area | Share | Progress |','| 项目模块 | 权重 | 功能进度 |']
 detail = """# Development status · 项目进度
 
-This estimate includes development branches. Windows gameplay is unverified. It measures engineering maturity, not story completion or frame rate.
+[v0.1.0](https://github.com/jacobswin/xc3-ns2-recomp/releases/tag/v0.1.0) · [Windows CI](https://github.com/jacobswin/xc3-ns2-recomp/actions/runs/53224932526) · [Next milestones](NEXT.md)
+
+One tester reported smooth play on Windows 11 with an RTX 5080 using RC1. The final release keeps the same runtime and setup engine. Scores reflect engineering evidence across branches. They do not predict frame rates or story completion.
+
+实机依据来自一次 RC1 测试，覆盖本机构建、进入游戏、菜单与游玩。正式版沿用同一运行时和安装引擎。未推断通关、所有 DLC、多显卡覆盖或实测帧率。着色器评分仅指安装和首个可玩场景。更新签名校验尚未完成签名实包验收，发布包本身未签名。跨目录增量升级仍在调研。
 
 权重按 250 等效人日估算，尚未按实耗校准。每组内六项等权，按单项成熟度求平均，再按模块权重求和。未四舍五入的数值参与总分。0 表示未计分，可能缺少证据。提交链接指向评估快照，未开发或不完整的功能是后续工作。
 
@@ -58,5 +62,5 @@ for lang,name in enumerate(['README.md','README.zh-CN.md']):
     bar(['progress.svg','progress-zh.svg'][lang],round(total/weight,2),label,420,28)
     s=re.sub(r'(assets/progress(?:-zh)?.svg" width="420" alt=")[^"]+',lambda m:m[1]+label,s)
     start=s.index(tables[lang])
-    note=['[Scoring and evidence](docs/STATUS.md) · Includes experimental branches. Windows gameplay unverified.','[评分与依据](docs/STATUS.md) · 包含开发分支，Windows 实机游玩尚待验证。'][lang]
-    p.write_text(s[:start]+tables[lang]+'\n'+rows[lang]+'\n'+note+s[s.index('\n\nCloud ',start):])
+    note=['[Scoring and evidence](docs/STATUS.md) · v0.1.0 · Includes development branches and one Windows play report.','[评分与依据](docs/STATUS.md) · v0.1.0 · 含开发分支及一份 Windows 实机游玩反馈。'][lang]
+    p.write_text(s[:start]+tables[lang]+'\n'+rows[lang]+'\n'+note+s[s.index('\n\n', s.index('](docs/STATUS.md)', start)):])

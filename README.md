@@ -13,13 +13,13 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/mamcjr/Swap2-Native/fb6be3b7c3ad93ed5610daf74d909eb4788ced18/docs/images/xenoblade-chronicles-3.jpg" width="640" alt="Xenoblade Chronicles 3 combat with English HUD (reference screenshot)"></p>
 
-<p align="center"><img src="docs/assets/progress.svg" width="420" alt="27.9% · Development progress"></p>
+<p align="center"><img src="docs/assets/progress.svg" width="420" alt="34.0% · Development progress"></p>
 
 > [!IMPORTANT]
 > **No game files are included.** Use only your own legally acquired, unencrypted dump. The launcher reads plaintext `.nup` containers and performs no decryption. Keep game files, keys, generated code, game executables, shader caches and saves on your PC. Never upload them to issues, GitHub or Cloud.
 
-> [!WARNING]
-> This fork has no validated release yet. Windows setup, rendering and gameplay remain unverified.
+> [!TIP]
+> **[Download 0.1.0 · Windows x64](https://github.com/jacobswin/xc3-ns2-recomp/releases/tag/v0.1.0)** · Choose `XC3-Recomp-0.1.0-Windows-x64.zip` under Assets. Verify it, extract the full archive to a fresh folder and run `xc3-launcher.exe`. Keep the old installation and saves.
 
 ## Features
 
@@ -29,7 +29,7 @@
 
 ## Get started
 
-**Players** · Check [hardware compatibility](docs/COMPATIBILITY.md) and the [setup guide](docs/QUICKSTART.md). Only trust packages published on [this repository’s Releases page](https://github.com/jacobswin/xc3-ns2-recomp/releases).
+**Players** · Check [hardware compatibility](docs/COMPATIBILITY.md) and the [setup guide](https://github.com/jacobswin/xc3-ns2-recomp/blob/v0.1.0/docs/WINDOWS-PORTABLE.md). Only trust packages published on [this repository’s Releases page](https://github.com/jacobswin/xc3-ns2-recomp/releases).
 
 **Developers** · Start with Windows 10/11 x64, Vulkan 1.3, 16 GB or more of RAM and about 60 GB of free space. Follow the [toolchain guide](docs/ENVIRONMENT.md) and [build instructions](docs/BUILD.md).
 
@@ -49,32 +49,30 @@ Program `040074F013262001` · Required data `010074F013263009` (~27 GB) · DLC `
 
 | Area | Share | Progress |
 | --- | ---: | :---: |
-| Native recompilation | 9.6% | ![40.0%](docs/assets/module-01.svg) |
-| Core game and DLC | 12.8% | ![25.0%](docs/assets/module-02.svg) |
-| Graphics rendering | 12.0% | ![25.0%](docs/assets/module-03.svg) |
-| Shaders and pipelines | 11.2% | ![29.2%](docs/assets/module-04.svg) |
+| Native recompilation | 9.6% | ![52.5%](docs/assets/module-01.svg) |
+| Core game and DLC | 12.8% | ![39.2%](docs/assets/module-02.svg) |
+| Graphics rendering | 12.0% | ![30.0%](docs/assets/module-03.svg) |
+| Shaders and pipelines | 11.2% | ![39.2%](docs/assets/module-04.svg) |
 | Upscaling and AA | 6.4% | ![29.2%](docs/assets/module-05.svg) |
 | Frame generation | 5.6% | ![12.5%](docs/assets/module-06.svg) |
 | Frame pacing | 4.8% | ![20.8%](docs/assets/module-07.svg) |
 | Ultrawide and HUD | 4.8% | ![12.5%](docs/assets/module-08.svg) |
 | HDR and color | 4.0% | ![27.5%](docs/assets/module-09.svg) |
 | LOD and visuals | 4.0% | ![0.0%](docs/assets/module-10.svg) |
-| Controls and dynamic UI | 3.2% | ![40.8%](docs/assets/module-11.svg) |
-| Audio and languages | 3.2% | ![33.3%](docs/assets/module-12.svg) |
+| Controls and dynamic UI | 3.2% | ![45.0%](docs/assets/module-11.svg) |
+| Audio and languages | 3.2% | ![38.3%](docs/assets/module-12.svg) |
 | Save management | 2.8% | ![47.5%](docs/assets/module-13.svg) |
 | Mods | 2.8% | ![51.7%](docs/assets/module-14.svg) |
-| Launcher | 2.4% | ![49.2%](docs/assets/module-15.svg) |
-| Updates | 2.4% | ![36.7%](docs/assets/module-16.svg) |
+| Launcher | 2.4% | ![70.0%](docs/assets/module-15.svg) |
+| Updates | 2.4% | ![38.3%](docs/assets/module-16.svg) |
 | Performance tools | 4.0% | ![19.2%](docs/assets/module-17.svg) |
-| Stability and CI | 4.0% | ![32.5%](docs/assets/module-18.svg) |
+| Stability and CI | 4.0% | ![45.8%](docs/assets/module-18.svg) |
 
-[Scoring and evidence](docs/STATUS.md) · Includes experimental branches. Windows gameplay unverified.
+[Scoring and evidence](docs/STATUS.md) · v0.1.0 · Includes development branches and one Windows play report.
 
-Cloud checks cover controller selection and remapping, save rotation, mod conflicts, frame-time statistics and the bilingual launcher. [Validation notes](docs/VALIDATION.md) separate portable checks from Windows and GPU acceptance.
+A tester reported smooth play with RC1 on Windows 11 and an RTX 5080. The final build uses the same runtime. Other hardware, the full story and expansion content need more testing.
 
-**P0** · Validate memory aliasing, F1 settings across restarts and HDR adapter selection on Windows. Test the entire path from setup to first launch before release.
-
-**Next** · Measure frame times and image quality in repeatable scenes. Track portability and maintenance work in the [roadmap](TODO-XC3.md).
+**[Next milestones](docs/NEXT.md)** · Incremental upgrades, issue reports, independent confirm buttons and controller diagrams.
 
 ## FAQ
 
@@ -91,7 +89,7 @@ Check [troubleshooting](docs/TROUBLESHOOTING.md) first. Include the commit, GPU,
 <img src="docs/assets/pipeline.svg" width="100%" alt="Local build and rendering paths">
 
 ## Field guide
-[Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Media](docs/MEDIA.md) · [Mods](docs/MODS.md) · [Invariants](docs/INVARIANTS.md) · [Release notes](docs/RELEASE-NOTES.md) · [Issues](https://github.com/jacobswin/xc3-ns2-recomp/issues)
+[Architecture](docs/ARCHITECTURE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Media](docs/MEDIA.md) · [Mods](docs/MODS.md) · [Invariants](docs/INVARIANTS.md) · [Release notes](https://github.com/jacobswin/xc3-ns2-recomp/releases) · [Issues](https://github.com/jacobswin/xc3-ns2-recomp/issues)
 
 ## Credits and legal notice
 
