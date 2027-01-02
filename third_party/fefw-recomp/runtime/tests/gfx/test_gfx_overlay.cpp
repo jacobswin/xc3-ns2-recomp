@@ -132,8 +132,11 @@ NXTEST(mouse_is_wanted_only_over_the_menu) {
     Rig rig;
     REQUIRE(rig.make(false));
     Overlay& o = *rig.overlay;
+    // Only the collapsed diagnostics title is shown without an application
+    // panel. Supply an actual top-left panel for the hover/click test.
+    o.add_panel("Input test", [] {});
     o.set_visible(true);
-    for (int i = 0; i < 3; ++i) rig.frame();    // ImGui learns where its window is (16,16, 420 wide)
+    for (int i = 0; i < 3; ++i) rig.frame();
     o.handle_event(motion(100, 60));
     rig.frame();
     std::printf("    pointer over the menu: wants_mouse %d\n", o.wants_mouse());

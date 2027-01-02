@@ -26,6 +26,7 @@ NXTEST(validation_clean_over_300_frames_offscreen) {
 NXTEST(environment_switches_force_headless_and_capture) {
     // The switches this test needs: no visible window for automated runs, a screenshot on request, both without touching code.
     _putenv_s("NXRT_GFX_HEADLESS", "1");
+    std::remove("env_shot.png");
     _putenv_s("NXRT_GFX_SCREENSHOT", "env_shot.png");
     _putenv_s("NXRT_GFX_SCREENSHOT_FRAME", "12");
     SceneRunDesc d = base_desc();
@@ -40,6 +41,7 @@ NXTEST(environment_switches_force_headless_and_capture) {
     CHECK_EQ(r.renderer.screenshots, 1ull);
     std::vector<uint8_t> px;
     uint32_t w = 0, h = 0;
+    wait_screenshot_writes();
     CHECK(load_png_rgba("env_shot.png", &px, &w, &h));
     CHECK_EQ(w, 640u);
     CHECK_EQ(h, 360u);
@@ -125,10 +127,12 @@ NXTEST(same_scene_on_the_integrated_gpu) {
     uint32_t w = 0, h = 0;
     SceneRunResult r;
     const std::string tmp = "capture_igpu.png";
+    std::remove(tmp.c_str());
     d.screenshot_frame = 60;
     d.screenshot_path = tmp;
     d.frames = 100;
     r = run_scene(d);
+    wait_screenshot_writes();
     if (!r.ok && r.error.find("no usable") != std::string::npos) {
         nxtest::skip("no integrated GPU");
         return;

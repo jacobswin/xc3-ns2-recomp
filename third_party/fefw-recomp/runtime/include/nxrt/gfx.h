@@ -366,7 +366,7 @@ public:
     bool headless() const;
 
     // Screenshot: the image of the next frame that ends after this call is read back and written as a PNG (RGBA8, opaque).
-    // The frame waits for the copy, so the file exists when end_frame returns. capture_next_frame returns the pixels instead
+    // The frame waits for the copy. A worker encodes the PNG asynchronously. capture_next_frame returns the pixels instead
     // (tightly packed RGBA8 rows) into *out, filled when end_frame of that frame returns.
     void request_screenshot(const std::string& png_path);
     void capture_next_frame(std::vector<uint8_t>* rgba, uint32_t* width, uint32_t* height);
@@ -383,6 +383,7 @@ private:
 };
 
 // ---- image helpers (PNG through SDL3, no extra dependency) --------------------------------------------------------------
+void wait_screenshot_writes();  // wait up to 15 seconds for pending PNG workers before reading the files
 bool save_png_rgba(const std::string& path, const uint8_t* rgba, uint32_t w, uint32_t h);
 bool load_png_rgba(const std::string& path, std::vector<uint8_t>* rgba, uint32_t* w, uint32_t* h);
 struct ImageDiff {
