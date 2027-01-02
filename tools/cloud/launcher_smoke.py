@@ -71,8 +71,7 @@ def route_local(route):
 
 
 def gamepad_navigation(page):
-    # Wait for actual polling instead of assuming a frame rate. The controller
-    # preview does not poll on these pages, so every sample is from navigation.
+    # Exercise button edges, including a separate release sample before each press.
     def sample(button=-1):
         page.evaluate("""key => {
           window.samples = 0;
@@ -89,32 +88,37 @@ def gamepad_navigation(page):
     expect(page.locator("#pad-hint")).to_contain_text("Options")
     press(9)
     expect(page.locator("[data-page=play]")).to_be_focused()
-    for _ in range(4):
+    for _ in range(2):
         press(13)
     expect(page.locator("[data-page=settings]")).to_be_focused()
     press(0)
-    expect(page.locator('[data-tab="0"]')).to_be_focused()
+    expect(page.locator('[data-tab="display"]')).to_be_focused()
     press(4)
-    expect(page.locator('[data-tab="9"]')).to_have_class("btn primary")
+    expect(page.locator('[data-tab="hdr"]')).to_have_class("btn primary")
     press(5)
-    expect(page.locator('[data-tab="0"]')).to_have_class("btn primary")
+    expect(page.locator('[data-tab="display"]')).to_have_class("btn primary")
     press(14)
-    expect(page.locator('[data-tab="9"]')).to_be_focused()
+    expect(page.locator('[data-tab="hdr"]')).to_be_focused()
     press(15)
-    expect(page.locator('[data-tab="0"]')).to_be_focused()
+    expect(page.locator('[data-tab="display"]')).to_be_focused()
     page.click('[data-dl-start=dlss]')
     expect(page.locator('[data-modal-cancel]')).to_be_focused()
     press(13)
     press(5)
     expect(page.locator('[data-modal-ok]')).to_be_focused()
-    expect(page.locator('[data-tab="0"]')).to_have_class("btn primary")
+    expect(page.locator('[data-tab="display"]')).to_have_class("btn primary")
     press(1)
     expect(page.locator('[aria-modal=true]')).to_have_count(0)
     assert not page.evaluate("window.downloadStarted")
-    page.focus('[data-tab="0"]')
-    for _ in range(4):
-        press(4)
-    expect(page.locator('[data-tab="6"]')).to_have_class("btn primary")
+    page.focus('[data-tab="display"]')
+    press(1)
+    press(13)
+    press(13)
+    expect(page.locator("[data-page=controls]")).to_be_focused()
+    press(0)
+    expect(page.locator('[data-tab=devices]')).to_be_focused()
+    press(4)
+    expect(page.locator('[data-tab="mapping"]')).to_have_class("btn primary")
     press(0)
     mapping = page.locator("[data-f=padmap_south]")
     expect(mapping).to_be_focused()
@@ -124,7 +128,7 @@ def gamepad_navigation(page):
     press(14)
     expect(mapping).to_have_value("default")
     press(1)
-    expect(page.locator("[data-page=settings]")).to_be_focused()
+    expect(page.locator("[data-page=controls]")).to_be_focused()
     assert page.evaluate("localStorage.edits === undefined")
     page.evaluate("window.pads=[]")
     expect(page.locator("#pad-hint")).to_have_count(0)
@@ -133,8 +137,7 @@ def gamepad_navigation(page):
 
 def artwork(page):
     def settings():
-        page.click("[data-page=settings]")
-        page.click('[data-tab="9"]')
+        page.click("[data-page=preferences]")
         expect(page.locator(".art-preview")).to_be_visible()
 
     def background():
@@ -161,7 +164,7 @@ def artwork(page):
     page.wait_for_selector(".game-hero")
     assert "data:image/jpeg;base64," in background()
     page.click("[data-page=setup]")
-    assert "data:image/jpeg;base64," in background()
+    assert "data:image/jpeg;base64," in page.locator("#bg").evaluate("el => getComputedStyle(el).backgroundImage")
     settings()
     picker.set_input_files({"name":"fake.png","mimeType":"image/png","buffer":b"<svg/>"})
     expect(page.locator(".toast.error")).to_contain_text("valid JPG")
@@ -207,14 +210,15 @@ def language_selection(page):
     }""")
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang","fr")
-    page.click('[data-page=settings]')
-    page.click('[data-tab="9"]')
+    page.click('[data-page=language]')
     picker = page.locator('[data-f=lang]')
     expect(picker).to_have_value('auto')
     expect(picker.locator('option')).to_have_count(9)
+    page.click('[data-page=preferences]')
     page.fill('[data-f=jobs]', '8')
-    for code, title in [('fr','Paramètres'), ('pt','Configurações'), ('sv','Inställningar'),
-                        ('de','Einstellungen'), ('ja','設定'), ('zh-TW','設定'), ('zh-CN','设置'), ('en','Settings')]:
+    page.click('[data-page=language]')
+    for code, title in [('fr','Langue'), ('pt','Idioma'), ('sv','Språk'),
+                        ('de','Sprache'), ('ja','言語'), ('zh-TW','語言'), ('zh-CN','语言'), ('en','Language')]:
         page.select_option('[data-f=lang]',code)
         expect(page.locator("html")).to_have_attribute("lang",code)
         expect(page.locator("h1")).to_have_text(title)
@@ -226,8 +230,7 @@ def language_selection(page):
     page.evaluate("localStorage.displayLanguage='de-AT'")
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang","en")
-    page.click('[data-page=settings]')
-    page.click('[data-tab="9"]')
+    page.click('[data-page=language]')
     page.select_option('[data-f=lang]','auto')
     expect(page.locator("html")).to_have_attribute("lang","de")
     expect(picker).to_have_value('auto')
@@ -235,8 +238,7 @@ def language_selection(page):
     page.evaluate("localStorage.displayLanguage='zh-Hant-HK'")
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang","zh-TW")
-    page.click('[data-page=settings]')
-    page.click('[data-tab="4"]')
+    page.click('[data-page=language]')
     menu = page.locator('[data-f=fps_menu_lang]')
     expect(menu).to_have_value('auto')
     expect(menu.locator("option")).to_have_count(9)
@@ -265,11 +267,13 @@ def smoke(page):
     artwork(page)
     gamepad_navigation(page)
     page.click("[data-page=settings]")
-    expect(page.locator("[data-tab]")).to_have_count(10)
+    expect(page.locator("[data-tab]")).to_have_count(3)
+    expect(page.locator("[data-panel]")).to_have_count(11)
     expect(page.locator("[data-f]")).to_have_count(75)
     expect(page.locator("[data-panel]:visible")).to_have_count(1)
-    page.click('[data-tab="9"]')
+    page.click("[data-page=preferences]")
     page.fill("[data-f=jobs]", "7")
+    page.click("[data-page=language]")
     page.evaluate("window.fail=true")
     page.select_option("[data-f=lang]", "zh-CN")
     expect(page.locator("[data-f=lang]")).to_have_value("en")
@@ -278,24 +282,25 @@ def smoke(page):
     expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
     expect(page.locator("[data-f=jobs]")).to_have_value("7")
     assert page.evaluate("JSON.parse(localStorage.cfg).jobs") == 2
-    page.click('[data-tab="5"]')
+    page.click("[data-page=controls]")
     page.evaluate("""window.pads=[{id:'DualSense Edge',index:0,axes:[],mapping:'standard',
                      buttons:[{pressed:true}], connected:true}]""")
     expect(page.locator("#devices")).to_contain_text("DualSense Edge")
     page.evaluate("window.pads=[]")
     expect(page.locator("#devices")).to_contain_text("按下手柄")
-    page.click('[data-tab="6"]')
+    page.click('[data-tab="mapping"]')
     page.select_option("[data-f=padmap_south]", "X")
     page.click("#save")
-    expect(page.locator('[data-tab="0"]')).to_have_class("btn primary")
+    expect(page.locator("#save")).to_be_disabled()
+    expect(page.locator('[data-tab="mapping"]')).to_have_class("btn primary")
     assert page.evaluate("JSON.parse(localStorage.edits)") == [
         {"file": "controls", "section": "padmap", "key": "south", "value": "X"}]
     page.reload()
     expect(page.locator("html")).to_have_attribute("lang", "zh-CN")
     page.click("[data-page=settings]")
-    page.click('[data-tab="9"]')
+    page.click("[data-page=preferences]")
     expect(page.locator("[data-f=jobs]")).to_have_value("7")
-    for tab, title in [("backups","存档"), ("advanced","配置文件"), ("updates","启动器更新"),
+    for tab, title in [("backups","存档"), ("advanced","诊断"), ("updates","启动器更新"),
                        ("about","关于"), ("mods","模组")]:
         page.click(f"[data-page={tab}]")
         expect(page.locator("h1")).to_have_text(title)

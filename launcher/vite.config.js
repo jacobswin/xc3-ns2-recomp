@@ -9,9 +9,19 @@ function revision() {
   } catch { return ''; }
 }
 
+// Keep branch previews distinct from the released executable without
+// making their internal version sort above a future stable update.
+function isWorkspacePreview() {
+  try {
+    const branch = process.env.GITHUB_REF_NAME ||
+      execFileSync('git', ['branch', '--show-current'], { encoding:'utf8', stdio:['ignore','pipe','ignore'] }).trim();
+    return branch === 'feature/launcher-workspace';
+  } catch { return false; }
+}
+
 // Tauri expects a fixed dev port and must not have Vite watch the Rust side.
 export default defineConfig({
-  define: { __XC3_REVISION__: JSON.stringify(revision()) },
+  define: { __XC3_REVISION__: JSON.stringify(revision()), __XC3_UI_PREVIEW__: isWorkspacePreview() },
   clearScreen: false,
   server: {
     port: 1420,

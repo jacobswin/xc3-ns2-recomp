@@ -16,7 +16,7 @@ import { fileDetail } from '../rusttext.js';
 // The WebKitGTK launcher on Linux (the Windows one is WebView2)
 const IS_LINUX = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
-const SECTIONS = [
+const SCHEMA = [
   {
     title: 'settings.sec.picture', icon: 'monitor', file: 'game',
     fields: [
@@ -132,6 +132,40 @@ const SECTIONS = [
   },
 ];
 
+// Each persisted field has one owner in SCHEMA. Moving a control between
+// pages must never change its INI file, key, default or normalization.
+const GROUPS = {
+  settings: { title: 'nav.graphics', tabs: ['display', 'rendering', 'hdr'] },
+  performance: { title: 'nav.performance', tabs: ['fps', 'overlay'] },
+  controls: { title: 'nav.controls', tabs: ['devices', 'mapping'] },
+  audio: { title: 'settings.sec.sound', tabs: ['audio'] },
+  language: { title: 'nav.language', tabs: ['language'] },
+  preferences: { title: 'settings.sec.launcher', tabs: ['launcher', 'paths'] },
+};
+const PANELS = {
+  display: ['settings.sec.picture', 'monitor'], rendering: ['Rendering', 'sparkles'],
+  hdr: ['settings.hdr.label', 'monitor'], fps: ['settings.sec.frameRate', 'gauge'],
+  overlay: ['Overlay', 'gauge'], devices: ['Controls', 'gamepad-2'],
+  mapping: ['Controller mapping', 'gamepad-2'], audio: ['settings.sec.sound', 'volume-2'],
+  language: ['nav.language', 'languages'], launcher: ['settings.sec.launcher', 'settings'],
+  paths: ['nav.paths', 'folder'],
+};
+function panelFor(f) {
+  if (['lang', 'game_lang', 'fps_menu_lang'].includes(f.id)) return 'language';
+  if (f.file === 'config') return 'launcher';
+  if (f.id === 'fps') return 'fps';
+  if (f.id === 'upscaler') return 'display';
+  return ({
+    am: 'display', display: 'display', gfx: 'display', dlss: 'rendering',
+    upscale: 'rendering', xc3: 'rendering', nvn: 'rendering', hdr: 'hdr',
+    latency: 'fps', fps: 'overlay', audio: 'audio', prompts: 'devices',
+    pad: 'devices', mouse: 'devices', padmap: 'mapping', fs: 'paths', play: 'paths', log: 'paths',
+  })[f.sec];
+}
+const all = SCHEMA.flatMap(s => s.fields.map(f => ({ ...f, file: f.file || s.file })));
+const fieldsByPanel = Object.fromEntries(Object.keys(PANELS).map(key => [key, []]));
+for (const field of all) fieldsByPanel[panelFor(field)].push(field);
+
 const truthy = (v) => ['1', 'true', 'yes', 'on'].includes(String(v).trim().toLowerCase());
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const fwd = (s) => String(s).trim().replace(/\\/g, '/');
@@ -183,7 +217,6 @@ export async function render(el, ctx) {
   // A field may name its own file: HDR and the output device belong to controls.ini, which is the file the F1 page
   // writes. Without the field winning here, both were written to nxrt.ini instead - and nxrt.ini overrides
   // controls.ini, so a change made in F1 was silently reverted on the next launch.
-  const all = SECTIONS.flatMap((s) => s.fields.map((f) => ({ ...f, file: f.file || s.file })));
   const model = {};
   const orig = {};
   for (const f of all) {
@@ -211,27 +244,37 @@ export async function render(el, ctx) {
   };
 
   const fieldHtml = (f) => cfg.isolated && ['game_dir', 'repo_dir'].includes(f.id) ? '' : `
-    <div class="field">
-      <div class="name">${esc(t(f.label))}${f.hint ? `<span class="hint">${esc(t(f.hint))}</span>` : ''}</div>
+    <div class="field" data-field="${f.id}">
+      <div class="name" id="label-${f.id}">${esc(t(f.label))}${f.hint ? `<span class="hint">${esc(t(f.hint))}</span>` : ''}</div>
       <div class="control">${CONTROL[f.type](f, model[f.id])}</div>
       ${(f.statuses || (f.status ? [f.status] : [])).map((k) => `<div class="file-state"><span class="hint" data-status="${k}">${esc(t('settings.files.checking'))}</span></div>`).join('')}
     </div>`;
 
   const barText = (n) => (n ? (n > 1 ? t('common.unsavedMany', { count: n }) : t('common.unsavedOne')) : t('common.noChanges'));
 
-  let tab = 0;
+  let group = ctx.section;
+  let tab = ctx.tab || GROUPS[group].tabs[0];
   function draw() {
     const n = dirtyFields().length;
+    const {title, tabs} = GROUPS[group];
     el.innerHTML = `
-      <div class="page">
+      <div class="page settings-page">
         <div class="hero">
-          <h1>${esc(t('settings.title'))}</h1>
+          <h1>${esc(t(title))}</h1>
           <p class="dim">${esc(t('settings.introBefore'))}<code>${esc(data.game_dir)}</code>${esc(t('settings.introAfter'))}</p>
         </div>
         ${status.state === 'running' ? `<div class="banner warn">${icon('triangle-alert')}<div>${esc(t('settings.gameRunning'))}</div></div>` : ''}
-        ${!data.controls_exists ? `<div class="banner info">${icon('info')}<div>${esc(t('settings.noControlsBefore'))}<code>${esc(data.game_dir)}</code>${esc(t('settings.noControlsAfter'))}</div></div>` : ''}
-        <div class="row wrap tabs">${SECTIONS.map((s,i)=>`<button class="btn ${tab===i?'primary':''}" data-tab="${i}">${esc(t(s.title))}</button>`).join('')}</div>
-        ${SECTIONS.map((s,i) => `<div class="card" data-panel="${i}" ${i===tab?'':'hidden'}><h2>${icon(s.icon)}${esc(t(s.title))}</h2>${s.title === 'settings.sec.launcher' ? wallpaperField() : ''}${s.title === "Controls" ? '<div id="devices"></div>' : ""}${s.fields.map((f) => fieldHtml({ ...f, file: f.file || s.file })).join('')}</div>`).join('')}
+        ${!data.controls_exists && tabs.some(key => fieldsByPanel[key].some(f => f.file === 'controls'))
+          ? `<div class="banner info">${icon('info')}<div>${esc(t('settings.noControlsBefore'))}<code>${esc(data.game_dir)}</code>${esc(t('settings.noControlsAfter'))}</div></div>` : ''}
+        ${tabs.length > 1 ? `<div class="row wrap tabs">${tabs.map(key =>
+          `<button class="btn ${key === tab ? 'primary' : ''}" aria-pressed="${key === tab}" data-tab="${key}">${esc(t(PANELS[key][0]))}</button>`).join('')}</div>` : ''}
+        ${Object.entries(PANELS).map(([key, [label, glyph]]) =>
+          `<section class="card" data-panel="${key}" ${key === tab ? '' : 'hidden'}>
+            <h2>${icon(glyph)}${esc(t(label))}</h2>
+            ${key === 'launcher' ? wallpaperField() : ''}
+            ${key === 'devices' ? '<div id="devices"></div>' : ''}
+            <div class="editor-fields">${fieldsByPanel[key].map(fieldHtml).join('')}</div>
+          </section>`).join('')}
         <div class="savebar">
           <span class="dim">${esc(barText(n))}</span>
           <div class="row">
@@ -243,9 +286,12 @@ export async function render(el, ctx) {
       </div>`;
     refreshIcons();
     el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
-      tab = Number(b.dataset.tab);
-      el.querySelectorAll('[data-tab]').forEach(n=>n.classList.toggle('primary',n===b));
-      el.querySelectorAll('[data-panel]').forEach(n=>n.hidden=Number(n.dataset.panel)!==tab);
+      tab = b.dataset.tab;
+      el.querySelectorAll('[data-tab]').forEach(n => {
+        n.classList.toggle('primary', n === b);
+        n.setAttribute('aria-pressed', String(n === b));
+      });
+      el.querySelectorAll('[data-panel]').forEach(n => n.hidden = n.dataset.panel !== tab);
     });
     bindWallpaper(el);
     monitor(el.querySelector("#devices"));
@@ -485,6 +531,7 @@ export async function render(el, ctx) {
     const byId = Object.fromEntries(all.map((f) => [f.id, f]));
     el.querySelectorAll('[data-f]').forEach((input) => {
       const f = byId[input.dataset.f];
+      input.setAttribute('aria-labelledby', 'label-' + f.id);
       const part = input.dataset.part;
       const onChange = () => {
         const v = input.type === 'checkbox' ? input.checked : input.value;
@@ -550,11 +597,19 @@ export async function render(el, ctx) {
       if (JSON.stringify(cfgNew) !== JSON.stringify(cfg)) await api('save_config', { config: cfgNew });
       toast(t('common.settingsSaved'), 'ok');
       if (launch) await api('play', { menuLanguage: getLang() });
-      ctx.go(launch ? 'play' : 'settings');
+      if (ctx.active()) ctx.go(launch ? 'play' : group, { reload:true, tab });
     } catch (e) {
       toast(errText(e), 'error');
     }
   }
 
   draw();
+  return {
+    show(next) {
+      if (group === next) return;
+      group = next;
+      tab = GROUPS[group].tabs[0];
+      draw();
+    },
+  };
 }

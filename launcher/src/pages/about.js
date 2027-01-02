@@ -22,7 +22,8 @@ export async function render(el) {
 
         <dl class="kv">
           <dt>${esc(t('about.version'))}</dt><dd>${esc(version)}</dd>
-          <dt>${esc(t('about.build'))}</dt><dd><code id="build-revision">${esc(revision || 'dev')}</code></dd>
+          <dt>${esc(t('about.build'))}</dt><dd><code id="build-revision">${esc(revision || 'dev')}</code>
+          ${__XC3_UI_PREVIEW__ ? `<span class="chip warn" id="preview-label">${esc(t('nav.preview'))}</span>` : ''}</dd>
           <dt>${esc(t('about.licence'))}</dt><dd>GPL-3.0-or-later</dd>
           <dt>${esc(t('about.builtWith'))}</dt><dd>Tauri 2, Lucide icons (ISC)</dd>
           <dt>${esc(t('about.credits'))}</dt><dd>${esc(t('about.creditsText'))}</dd>

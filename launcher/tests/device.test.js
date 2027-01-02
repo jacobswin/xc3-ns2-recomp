@@ -34,6 +34,19 @@ test('preview escapes the name and only labels standard gamepad mappings', () =>
   pad.mapping = 'standard';
   const html = preview(pad,true);
   assert.match(html,/&lt;img&gt;/);
-  assert.match(html,/#ff8293">×/);
+  assert.match(html,/data-button="0" class="pad-control pressed"[^]*?>×<\/text>/);
   assert.match(html,/>L2</);
+});
+
+test('standard previews retain distinct SVG definitions, axes and analog trigger depth', () => {
+  const pad = {index:2, id:'Xbox', mapping:'standard', buttons:Array(17).fill({pressed:false}), axes:[-1,0.5,2,NaN]};
+  pad.buttons[6] = {pressed:true,value:0.5};
+  const html = preview(pad,true);
+  assert.equal(html.match(/data-button=/g).length, 17);
+  assert.match(html,/data-pressure="6"[^>]*height="19"/);
+  assert.match(html,/data-stick="0" transform="translate\(-14 7\)"/);
+  assert.match(html,/data-stick="2" transform="translate\(14 0\)"/);
+  assert.doesNotMatch(html,/NaN/);
+  assert.match(html,/id="pad-2-shell"/);
+  assert.match(preview({...pad,index:3},false),/id="pad-3-shell"/);
 });

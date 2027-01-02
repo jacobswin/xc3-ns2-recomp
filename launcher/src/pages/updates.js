@@ -43,17 +43,17 @@ export async function render(el, { isolated = false } = {}) {
   function draw() {
     if (!page.isConnected) return;
     page.innerHTML = `<div class="hero"><h1>${esc(t('update.title'))}</h1><p class="dim">${esc(t('update.channel'))}</p></div>
-      <div class="card">
+      <div class="card stack">
         <h2>${esc(t('update.version'))} · ${esc(version)}</h2>
         <p role="status">${esc(message())}</p>
         <div class="row wrap">
-          <button class="btn" id="check" ${busy?'disabled':''}>${esc(t('update.check'))}</button>
+          <button class="btn ${latest ? '' : 'primary'}" id="check" ${busy?'disabled':''}>${esc(t('update.check'))}</button>
           ${latest && isolated ? `<button class="btn primary" id="release" ${busy?'disabled':''}>GitHub · v${esc(latest)} ↗</button>` : ''}
           ${latest && !isolated ? `<button class="btn primary" id="upgrade" ${busy?'disabled':''}>${esc(t('update.restart'))}</button>` : ''}
         </div>
         ${isolated ? '' : `<label class="row"><input type="checkbox" id="auto" ${enabled()?'checked':''}> ${esc(t('update.auto'))}</label>`}
       </div>
-      <div class="card"><h2>${esc(t('update.before'))}</h2>
+      <div class="card stack"><h2>${esc(t('update.before'))}</h2>
         ${isolated ? `<p>${esc(t('update.portable'))}</p>` :
           `<p>${esc(t('update.requirements'))}</p><p>${esc(t('update.scope'))}</p>`}
       </div>`;

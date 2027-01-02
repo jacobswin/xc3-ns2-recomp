@@ -1,5 +1,6 @@
 import { api, esc, icon, refreshIcons, toast, errText } from '../util.js';
 import { getLang, t } from '../i18n.js';
+import { layout } from './device.js';
 import { statusText, stepTitle } from '../rusttext.js';
 
 const hex = (c) => '0x' + (c >>> 0).toString(16).toUpperCase().padStart(8, '0');
@@ -31,8 +32,30 @@ function reportHtml(s) {
     </div>`;
 }
 
+function shortcut(page, glyph, label, value, detail) {
+  return `<button class="card shortcut" data-shortcut="${page}">
+    <span>${icon(glyph)}${esc(t(label))}${icon('chevron-right')}</span>
+    <strong>${esc(value)}</strong><small>${esc(detail)}</small>
+  </button>`;
+}
+
+function showDevice(card) {
+  if (!card.isConnected) return;
+  let device;
+  try { device = [...navigator.getGamepads()].find(p => p?.connected); }
+  catch { /* Device information may be unavailable to a webview. */ }
+  const name = device ? layout(device.id).name : t('device.none');
+  const title = card.querySelector('strong');
+  if (title.textContent !== name) title.textContent = name;
+  setTimeout(() => showDevice(card), 800);
+}
+
 export async function render(el, ctx) {
-  const [cfg, ov] = await Promise.all([api('get_config'), api('get_overview')]);
+  const [cfg, ov, prefs] = await Promise.all([api('get_config'), api('get_overview'), api('read_settings').catch(() => null)]);
+  const resolution = prefs?.game?.['am.resolution'] ?? (prefs ? '1920x1080' : t('common.notSet'));
+  const upscaler = prefs?.game?.['dlss.upscaler'] ?? (prefs ? 'taau' : '');
+  const algorithm = new Map([['taau','TAAU'], ['dlss','NVIDIA DLSS'], ['fsr3','AMD FSR 3'], ['auto',t('settings.upscaler.auto')]]).get(upscaler) || upscaler;
+  const prompts = prefs?.controls?.['prompts.style'] || 'auto';
   const setup = ov.repo_ok ? await api('setup_status') : null;
   const report = cfg.dump_dir && ov.repo_ok ? await api('validate_dump', { path: cfg.dump_dir }) : null;
   const chosen = report && report.chosen;
@@ -47,8 +70,11 @@ export async function render(el, ctx) {
     else if (!chosen) problems.push(t('play.problemBadDump', { path: cfg.dump_dir, errors: report.errors.join(' ') }));
     else if (setup && setup.progress.state === 'running') problems.push(t('play.problemSetupRunning'));
     else if (setup && !setup.complete && setup.upgrade_needed) upgradeNeeded = true;
-    else if (!setup || !setup.complete) problems.push(t('play.problemSetupUnfinished'));
+    else if (!setup || !setup.complete || ov.exe_exists === false) problems.push(t('play.problemSetupUnfinished'));
     const ready = problems.length === 0 && !upgradeNeeded;
+    const state = ready ? 'play.ready' : upgradeNeeded ? 'play.upgradePending'
+      : setup?.progress.state === 'running' ? 'nav.installing' : !cfg.dump_dir ? 'common.notStarted' : 'nav.incomplete';
+    ctx.availability(state);
     const left = setup ? setup.steps.filter((x) => x.state !== 'done').map((x) => stepTitle(x)) : [];
     const upgradeReason = (setup && setup.upgrade_reason) || '';
     const upgradeBanner = upgradeNeeded
@@ -58,22 +84,28 @@ export async function render(el, ctx) {
       : '';
 
     el.innerHTML = `
-      <div class="page">
+      <div class="page home">
         <div class="hero game-hero play-hero">
-          <small>NINTENDO SWITCH 2 EDITION &nbsp; / &nbsp; v3.0.0</small>
-          <h1>Xenoblade Chronicles 3</h1>
-        <div class="row wrap play-actions">
-          ${
-            upgradeNeeded && !running
-              ? `<button class="btn primary big" id="finish-upgrade">${icon('hammer')}${esc(t('play.finishUpgrade'))}</button>
-                 <span class="chip warn">${icon('circle-arrow-up')}${esc(t('play.upgradePending'))}</span>`
-              : `<button class="btn primary big" id="play" ${ready && !running ? '' : 'disabled'}>${icon('play')}${esc(t(running ? 'play.running' : 'play.title'))}</button>
-                 ${ready || running || status.state === 'exited' ? statusChip(status) : ''}`
-          }
+          <div class="hero-status">
+            ${ready || running || status.state === 'exited' ? statusChip(status) : `<span class="chip warn">${esc(t(state))}</span>`}
+            <small>NS2 &nbsp; / &nbsp; v3.0.0</small>
+          </div>
+          <h1>Xenoblade Chronicles <em>3</em></h1>
+          <div class="row wrap play-actions">
+            ${upgradeNeeded && !running
+              ? `<button class="btn primary big" id="finish-upgrade">${icon('hammer')}${esc(t('play.finishUpgrade'))}</button>`
+              : `<button class="btn primary big" id="play" ${ready && !running ? '' : 'disabled'}>${icon('play')}${esc(t(running ? 'play.running' : 'play.title'))}</button>`}
+            <button class="btn" data-shortcut="settings">${icon('monitor')}${esc(t('nav.graphics'))}</button>
+            <button class="btn ${!ready && !upgradeNeeded ? 'primary' : ''}" id="to-setup" data-shortcut="setup">${icon('folder-open')}${esc(t('nav.install'))}</button>
+          </div>
         </div>
+        <div class="overview-cards">
+          ${shortcut('setup','hard-drive','nav.install', t(state), ov.exe_exists ? t('common.built') : t('common.notBuiltYet'))}
+          ${shortcut('controls','gamepad-2','nav.controls', t('device.none'),
+            t('Button icons') + ' · ' + (prompts === 'auto' ? t('settings.upscaler.auto') : t(prompts)))}
+          ${shortcut('settings','monitor','nav.graphics', resolution.replace('x',' × ') || t('settings.resolution.auto'), algorithm)}
         </div>
         ${problems.map((p) => `<div class="banner danger">${icon('circle-x')}<div>${esc(p)}</div></div>`).join('')}
-        ${problems.length && ov.repo_ok ? `<div><button class="btn primary" id="to-setup">${icon(chosen ? 'hammer' : 'folder-open')}${esc(t(chosen ? 'play.openSetup' : 'play.chooseFiles'))}</button></div>` : ''}
         ${upgradeBanner}
 
         ${reportHtml(status)}
@@ -101,13 +133,17 @@ export async function render(el, ctx) {
     refreshIcons();
     el.querySelector('#play')?.addEventListener('click', () => api('play', { menuLanguage: getLang() }).catch((e) => toast(errText(e), 'error')));
     el.querySelector('#finish-upgrade')?.addEventListener('click', () => ctx.go('setup'));
-    el.querySelector('#to-setup')?.addEventListener('click', () => ctx.go('setup'));
+    el.querySelectorAll('[data-shortcut]').forEach(b => b.onclick = () => ctx.go(b.dataset.shortcut));
+    showDevice(el.querySelector('[data-shortcut=controls]'));
     el.querySelector('#open-dir')?.addEventListener('click', () => api('open_game_dir').catch((e) => toast(errText(e), 'error')));
     el.querySelectorAll('[data-open]').forEach((b) =>
       b.addEventListener('click', () => api('open_game_file', { name: b.dataset.open }).catch((e) => toast(errText(e), 'error'))),
     );
   }
 
+  ctx.onSetup(p => {
+    if (p.state !== 'running' || setup?.progress.state !== 'running') ctx.go('play');
+  });
   ctx.onStatus((s) => {
     status = s;
     draw();

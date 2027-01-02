@@ -31,7 +31,7 @@ body {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: clamp(186px, 18vw, 226px) minmax(0,1fr);
   height: 100%;
 }
 
@@ -49,7 +49,7 @@ body {
   overflow-y: auto;
   padding: var(--space-6) var(--space-6) var(--space-7);
 }
-.page { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-5); }
+.page { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-4); }
 
 .row { display: flex; align-items: center; gap: var(--space-3); }
 .row > input[type="text"], .row > input[type="number"], .row > select { flex: 1 1 auto; width: auto; min-width: 0; }
@@ -90,35 +90,6 @@ body {
   gap: var(--space-2);
 }
 
-@media (max-width: 900px) {
-  #app { grid-template-columns: 72px 1fr; }
-  #nav .label, #nav .brand .name { display: none; }
-  .field { grid-template-columns: 1fr; gap: var(--space-2); }
-}
-
-/* The language switch in the top-right corner: one click, always shows the language it switches to. */
-.lang-switch {
-  position: fixed;
-  top: var(--space-3, 12px);
-  right: var(--space-4, 16px);
-  z-index: 40;
-  padding: 9px 20px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border-strong, #6aa6c9);
-  background: var(--color-surface-raised, #eef8fe);
-  color: var(--color-text, #0c2b40);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-}
-.lang-switch:hover, .lang-switch:focus-visible {
-  border-color: var(--color-accent, #d0244c);
-  color: var(--color-accent, #d0244c);
-  outline: none;
-}
-
 #nav { overflow-y: auto; }
 #pad-hint {
   margin-top: auto;
@@ -127,9 +98,6 @@ body {
   white-space: pre-line;
   line-height: 1.65;
 }
-.pad-nav #pad-hint { color: var(--color-accent); }
+.pad-nav #pad-hint { color: var(--color-focus); }
 .pad-nav :focus { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .pad-nav #view :focus { scroll-margin-block: 12px 96px; }
-@media (max-width: 900px) {
-  #pad-hint { display: none; }
-}

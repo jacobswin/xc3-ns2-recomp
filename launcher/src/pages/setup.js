@@ -60,6 +60,22 @@ function toolsHtml(tools) {
 }
 
 
+function progressSteps(s) {
+  const running = s.progress.state === 'running';
+  // A terminated child may leave the last unfinished step marked running.
+  return s.steps.map(x => x.state === 'running' && !running
+    ? { ...x, state: s.progress.state === 'error' ? 'error' : 'todo' } : x);
+}
+
+function tracker(s) {
+  const steps = progressSteps(s);
+  return `<ol id="setup-track" class="steps" aria-label="${esc(t('setup.setUp'))}">
+    ${steps.map(x => `<li class="${esc(x.state)}" ${x.state === 'running' ? 'aria-current="step"' : ''}>
+      ${icon(({done:'circle-check', running:'loader-circle', error:'circle-x'})[x.state] || 'circle', x.state === 'running' ? 'spin' : '')}
+      ${esc(stepTitle(x))}</li>`).join('')}
+  </ol>`;
+}
+
 function stepsHtml(s) {
   const p = s.progress;
   const running = p.state === 'running';
@@ -78,15 +94,11 @@ function stepsHtml(s) {
       : s.steps.some((x) => x.state === 'done')
         ? t('setup.continueSetup')
         : t('setup.setUp');
-  // status.json can still say running when the child exits before writing its last update.
-  const steps = s.steps.map(x => x.state === 'running' && !running
-    ? { ...x, state: p.state === 'error' ? 'error' : 'todo' } : x);
-  const stepIcon = x => ({done:'circle-check', running:'loader-circle', error:'circle-x'})[x.state] || 'circle';
+  const steps = progressSteps(s);
   return `
     <div class="card" id="steps-card">
       <h2>${icon('hammer')}${esc(t('setup.setUp'))}</h2>
       <div class="stack">
-        <ul class="steps">${steps.map((x) => `<li class="${x.state}">${icon(stepIcon(x), x.state === 'running' ? 'spin' : '')}${esc(stepTitle(x))}</li>`).join('')}</ul>
         ${!running && s.upgrade_needed && p.state !== 'error' ? `<div class="banner warn">${icon('circle-arrow-up')}<div>${esc(s.upgrade_reason ? t('play.upgradeBannerWithReason', { reason: s.upgrade_reason }) : t('play.upgradeBanner'))}</div></div>` : ''}
         ${running ? `<p class="dim">${esc(progressMsg(message))}</p><progress max="100" value="${pct}"></progress>
           <p class="faint">${esc(t('setup.progressDone', { done, total }) + t('setup.pauseHint'))}</p>` : ''}
@@ -180,33 +192,42 @@ export async function render(el, ctx) {
   function draw() {
     const ok = report && report.chosen;
     const busy = picking || status?.progress.state === 'running';
+    ctx.availability(status?.progress.state === 'running' ? 'nav.installing'
+      : status?.complete && ok && saved === path ? 'play.ready'
+      : !saved ? 'common.notStarted' : 'nav.incomplete');
     if (!ov.repo_ok) {
-      el.innerHTML = `<div class="page"><div class="hero game-hero setup-hero"><h1>${esc(t('setup.title'))}</h1></div>
+      el.innerHTML = `<div class="page"><div class="hero setup-hero"><h1>${esc(t('setup.title'))}</h1></div>
         <div class="banner danger">${icon('circle-x')}<div>${esc(t('setup.repoMissing'))}</div></div></div>`;
       refreshIcons();
       return;
     }
     el.innerHTML = `
       <div class="page">
-        <div class="hero game-hero setup-hero">
-          <h1>${esc(ctx.firstRun ? t('setup.titleFirstRun') : t('setup.title'))}</h1>
-          <p class="dim">${esc(t('setup.intro'))}</p>
+        <div class="hero setup-hero">
+          <h1>${esc(t('nav.install'))}</h1>
+          <p class="dim">${esc(t('setup.sources'))}</p>
         </div>
-
-        <div class="card">
-          <h2>${icon('folder-search')}${esc(t('setup.yourDump'))}</h2>
-          <div class="stack">
-            <div class="row picker-row">
-              <input type="text" id="path" ${busy ? 'disabled' : ''} spellcheck="false" placeholder="${esc(t('setup.pathPlaceholder'))}" value="${esc(path)}" />
-              <button class="btn" id="browse" ${busy ? 'disabled' : ''}>${icon('folder-open')}${esc(t('common.browse'))}</button>
-              <button class="btn primary" id="browse-nup" ${busy ? 'disabled' : ''}>${icon('file-archive')}${esc(t('setup.nup'))}</button>
-            </div>
-            ${nupBusy ? `<p class="dim" id="nup-msg">${esc(nupMsg(nupProgress))}</p><progress max="100" value="${nupPct(nupProgress)}"></progress>` : ''}
+        ${tracker(status)}
+        <div class="source-grid">
+          <div class="card source-nup">
+            <h2>${icon('file-archive')}${esc(t('setup.archive'))}</h2>
             <p class="faint">${esc(t('setup.nupHint'))}</p>
+            <button class="btn primary" id="browse-nup" ${busy ? 'disabled' : ''}>${icon('file-archive')}${esc(t('setup.nup'))}</button>
+          </div>
+          <div class="card">
+            <h2>${icon('folder-open')}${esc(t('setup.folder'))}</h2>
             <p class="faint">${esc(t('setup.dumpHint'))}</p>
-            ${status.package ? `<p class="faint">${esc(t(saved ? 'setup.packageComplete' : 'setup.autoStart'))}</p>` : ''}
+            <button class="btn" id="browse" ${busy ? 'disabled' : ''}>${icon('folder-open')}${esc(t('common.browse'))}</button>
           </div>
         </div>
+        <div class="card stack">
+          <h2>${icon('folder-search')}<label for="path">${esc(t('setup.yourDump'))}</label></h2>
+          <input type="text" id="path" ${busy ? 'disabled' : ''} spellcheck="false" placeholder="${esc(t('setup.pathPlaceholder'))}" value="${esc(path)}" />
+          ${nupBusy ? `<p class="dim" id="nup-msg">${esc(nupMsg(nupProgress))}</p><progress max="100" value="${nupPct(nupProgress)}"></progress>` : ''}
+          ${status.package ? `<p class="dim">${esc(t(saved ? 'setup.packageComplete' : 'setup.autoStart'))}</p>` : ''}
+          ${ov.game_dir ? `<div class="faint">${esc(t('play.runFolder'))} · <code>${esc(ov.game_dir)}</code></div>` : ''}
+        </div>
+        ${ok && saved === path ? stepsHtml(status) : ''}
 
         ${report && report.errors.length ? `<div class="banner danger">${icon('circle-x')}<div>${report.errors.map((e) => esc(dumpError(e))).join('<br>')}</div></div>` : ''}
         ${report && report.candidates.length ? `<div class="stack">${report.candidates.map((c) => candidateHtml(c, report.chosen)).join('')}</div>` : ''}
@@ -220,7 +241,6 @@ export async function render(el, ctx) {
         ${!status.cpu_problem && status.cpu_note ? `<div class="banner info" id="cpu-note">${icon('info')}<div><strong>${esc(t('setup.cpuCompat'))}</strong> ${esc(status.cpu_note)}</div></div>` : ''}
 
         ${status.package ? '' : toolsHtml(status.tools)}
-        ${ok && saved === path ? stepsHtml(status) : ''}
 
         <div class="card">
           <h2>${icon('terminal')}${esc(t('setup.log'))}</h2>
@@ -282,6 +302,8 @@ export async function render(el, ctx) {
     }
     const card = el.querySelector('#steps-card');
     if (card && sameStep) {
+      const track = el.querySelector('#setup-track');
+      if (track) track.outerHTML = tracker(status);
       card.outerHTML = stepsHtml(status);
       refreshIcons();
       bindSteps();
