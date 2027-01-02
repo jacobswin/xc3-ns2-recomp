@@ -593,7 +593,10 @@ export async function render(el, ctx) {
       }
     }
     try {
-      if (edits.length) await api('write_settings', { edits });
+      if (edits.length) {
+        await api('write_settings', { edits });
+        window.dispatchEvent(new Event('controls-saved'));
+      }
       if (JSON.stringify(cfgNew) !== JSON.stringify(cfg)) await api('save_config', { config: cfgNew });
       toast(t('common.settingsSaved'), 'ok');
       if (launch) await api('play', { menuLanguage: getLang() });

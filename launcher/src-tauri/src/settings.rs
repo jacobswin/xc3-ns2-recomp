@@ -286,6 +286,26 @@ mod tests {
     }
 
     #[test]
+    fn menu_and_game_confirm_edits_are_independent() {
+        let dir = tmp("confirm-preferences");
+        let file = dir.join(CONTROLS_INI);
+        fs::write(&file, "[prompts]\nconfirm = south\n[padmap]\nsouth = X\n").unwrap();
+        apply(&dir, &[Edit { file: "controls".into(), section: "prompts".into(),
+            key: "menu_confirm".into(), value: "east".into() }]).unwrap();
+        let a = read(&dir);
+        assert_eq!(a.controls.get("prompts.confirm").map(String::as_str), Some("south"));
+        assert_eq!(a.controls.get("prompts.menu_confirm").map(String::as_str), Some("east"));
+        assert_eq!(a.controls.get("padmap.south").map(String::as_str), Some("X"));
+        apply(&dir, &[Edit { file: "controls".into(), section: "prompts".into(),
+            key: "confirm".into(), value: "auto".into() }]).unwrap();
+        let b = read(&dir);
+        assert_eq!(b.controls.get("prompts.confirm").map(String::as_str), Some("auto"));
+        assert_eq!(b.controls.get("prompts.menu_confirm").map(String::as_str), Some("east"));
+        assert_eq!(b.controls.get("padmap.south").map(String::as_str), Some("X"));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn isolated_launcher_never_reads_the_shared_config_directory() {
         let root = tmp("isolated");
         let shared = root.join("shared");

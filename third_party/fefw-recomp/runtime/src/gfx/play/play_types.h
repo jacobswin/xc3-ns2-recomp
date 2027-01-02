@@ -217,13 +217,14 @@ bool parse_prompt_style(const std::string& s, PromptStyle* out);   // case-insen
 // Which physical button confirms outside battle on a pad that is not a Switch pad (issue #146): South (the Xbox A, the PlayStation Cross;
 // the default and what every build before had) or East (the PlayStation Circle of the Japanese convention, the Xbox B). The pad mapping
 // and the glyphs both follow it, so the icon always names the button that works. Inside battle the diamond stays positional.
-enum class ConfirmButton : uint8_t { South = 0, East };
-constexpr int kConfirmButtonCount = 2;
+enum class ConfirmButton : uint8_t { South = 0, East, Auto };
+constexpr int kConfirmButtonCount = 3;
 const char* confirm_button_name(ConfirmButton c);                    // "south" "east"
 bool parse_confirm_button(const std::string& s, ConfirmButton* out);   // case-insensitive; also accepts a, b, cross, circle, x, o
 struct PromptSettings {
     PromptStyle style = PromptStyle::Auto;     // follows the last used device: keyboard icons until a pad is used (or when none is connected)
-    ConfirmButton confirm = ConfirmButton::South;   // [prompts] confirm: South keeps the pre-#146 behaviour
+    ConfirmButton confirm = ConfirmButton::Auto;    // explicit legacy south/east values remain valid
+    ConfirmButton menu_confirm = ConfirmButton::Auto; // independent launcher/F1 preference
 };
 
 // ---- frame rate counter ------------------------------------------------------------------------------------------------------------

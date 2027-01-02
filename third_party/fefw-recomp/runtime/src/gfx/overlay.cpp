@@ -1265,6 +1265,10 @@ void Overlay::set_menu(std::function<void()> fn) { impl_->menu = std::move(fn); 
 void Overlay::request_hide() { impl_->want_hide.store(true); }
 const Overlay::Context& Overlay::context() const { return impl_->ctx; }
 
+bool Overlay::menu_chord_held(uint64_t b) const {
+    return impl_->menu_chord && (b & impl_->menu_chord) == impl_->menu_chord;
+}
+
 uint64_t Overlay::set_menu_pad(uint64_t b, int lx, int ly) {
     Impl& s = *impl_;
     if (s.kb_poll()) {               // the on-screen keyboard has the pad (set_keyboard_pad)

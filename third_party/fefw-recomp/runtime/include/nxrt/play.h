@@ -107,7 +107,7 @@ void set_external_mouse_capture(bool on);
 struct LivePadConfig {
     bool label_abxy = false;
     int prompt_style = 4;                   // 0=Switch, 1=Xbox, 2=PlayStation, 3=Keyboard, 4=Auto (matches PromptStyle enum)
-    int prompt_confirm = 0;                 // [prompts] confirm: 0=South (Xbox A, PlayStation Cross), 1=East (Xbox B, PlayStation Circle)
+    int prompt_confirm = 2;                 // [prompts] confirm: 0=South (Xbox A, PlayStation Cross), 1=East (Xbox B, PlayStation Circle), 2=Auto
     int last_device = 0;                    // the device used last, for [prompts] style auto: 0 none, 1 keyboard/mouse, 2 pad (LastDevice)
     float stick_deadzone = 0.10f;
     float right_deadzone = 0.10f;
@@ -152,10 +152,12 @@ PromptKeyLabels live_prompt_key_labels();
 // The epoch of the bindings the labels above were computed for, as a lock-free atomic: a caller that caches the labels can compare this
 // every frame and only take the (locked) snapshot above when it actually changed.
 uint64_t live_prompt_key_epoch();
-// Publishes the external input source's mapped Switch state (buttons + sticks -32767..32767) so the F1 menu's
-// gamepad navigation (- + + chord, A/B/D-pad) and Live Switch Pad Monitor work live. Returns the Switch button mask
-// currently held back from the game by the overlay (e.g. buttons still held right after closing the menu).
-uint64_t note_external_pad(uint64_t buttons, int lx, int ly, int rx, int ry);
+// Publishes mapped game input for the Live Switch Pad Monitor and independent menu buttons for F1 navigation.
+// The returned nonzero menu capture mask must not be applied to game button positions: the two streams can differ.
+// Keep game input captured until both the overlay and held physical inputs have released.
+int live_menu_confirm();
+int live_menu_pad_kind();
+uint64_t note_external_pad(uint64_t buttons, int lx, int ly, int rx, int ry, uint64_t menu_buttons, int menu_pad_kind);
 // The left stick as the pad reports it (-1..1, y up), published by the external input source so the F1 calibration can
 // show it and the player can see how far the rest position has drifted (issue #76).
 void publish_raw_left_stick(float x, float y);

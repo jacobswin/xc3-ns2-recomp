@@ -158,7 +158,7 @@ bool same_settings(const Settings& a, const Settings& b) {
           ea.upscale.frame_generation == eb.upscale.frame_generation))
         return false;
     if (!(ea.latency.mode == eb.latency.mode && ea.latency.log_timings == eb.latency.log_timings && ea.latency.frames_ahead == eb.latency.frames_ahead)) return false;
-    if (a.prompts.style != b.prompts.style || a.prompts.confirm != b.prompts.confirm) return false;
+    if (a.prompts.style != b.prompts.style || a.prompts.confirm != b.prompts.confirm || a.prompts.menu_confirm != b.prompts.menu_confirm) return false;
     const FpsSettings &fa = a.fps, &fb = b.fps;
     if (!(fa.show == fb.show && fa.key == fb.key && fa.corner == fb.corner && fa.detail == fb.detail && fa.in_screenshots == fb.in_screenshots))
         return false;
@@ -1418,14 +1418,15 @@ NXTEST(keyboard_label_prefers_a_digit_key) {
     CHECK(!input_for_button(s, Ctx::Menu, Btn::X, &out, kLabelKeyFirst));
 }
 
-NXTEST(confirm_button_default_is_south) {
+NXTEST(confirm_button_default_is_auto) {
     Settings s;
-    CHECK(s.prompts.confirm == ConfirmButton::South);
-    CHECK(default_settings().prompts.confirm == ConfirmButton::South);
+    CHECK(s.prompts.confirm == ConfirmButton::Auto);
+    CHECK(default_settings().prompts.confirm == ConfirmButton::Auto);
+    CHECK(s.prompts.menu_confirm == ConfirmButton::Auto);
 }
 
 NXTEST(confirm_button_names_and_aliases) {
-    const char* names[] = {"south", "east"};
+    const char* names[] = {"south", "east", "auto"};
     for (int i = 0; i < kConfirmButtonCount; ++i) {
         const ConfirmButton c = static_cast<ConfirmButton>(i);
         CHECK(std::string(confirm_button_name(c)) == names[i]);
@@ -1999,4 +2000,21 @@ NXTEST(render_quality_tuning_contract) {
     t.game_handles_render_quality.store(true);
     CHECK(t.game_handles_render_quality.load());
     t.game_handles_render_quality.store(prev);
+}
+
+NXTEST(menu_confirm_independent_and_legacy_game_retained) {
+    Settings s, r;
+    std::string err;
+    REQUIRE_MSG(parse_settings("[prompts]\nconfirm = south\n", &s, &err), err);
+    CHECK(s.prompts.confirm == ConfirmButton::South);
+    CHECK(s.prompts.menu_confirm == ConfirmButton::Auto);
+    s.prompts.menu_confirm = ConfirmButton::East;
+    REQUIRE_MSG(parse_settings(format_settings(s), &r, &err), err);
+    CHECK(r.prompts.confirm == ConfirmButton::South);
+    CHECK(r.prompts.menu_confirm == ConfirmButton::East);
+    r.prompts.confirm = ConfirmButton::Auto;
+    REQUIRE_MSG(parse_settings(format_settings(r), &s, &err), err);
+    CHECK(s.prompts.confirm == ConfirmButton::Auto);
+    CHECK(s.prompts.menu_confirm == ConfirmButton::East);
+    CHECK(!parse_settings("[prompts]\nmenu_confirm = invalid\n", &s, &err));
 }
