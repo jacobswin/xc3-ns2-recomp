@@ -1109,6 +1109,144 @@ fn play_on_start(args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>) ->
     args.iter().any(|arg| arg.as_ref() == "--play")
 }
 
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DiagnosticGpu {
+    model: String,
+    driver_version: String,
+}
+
+fn valid_gpu(gpu: &DiagnosticGpu) -> bool {
+    let name = gpu.model.as_str();
+    name.len() <= 80 && ["NVIDIA ", "AMD ", "Intel(", "Intel ", "ATI "].iter().any(|p| name.starts_with(*p)) &&
+        name.bytes().all(|c| c.is_ascii_alphanumeric() || b" ()-+._".contains(&c)) &&
+        !name.split_whitespace().any(|w| w.len() >= 16 && w.bytes().all(|c| c.is_ascii_hexdigit())) &&
+        bounded_version(&gpu.driver_version)
+}
+
+fn parse_diagnostic_gpus(text: &str) -> Vec<DiagnosticGpu> {
+    let mut gpu_list = Vec::<DiagnosticGpu>::new();
+    for line in text.lines().take(8) {
+        let Some((model, driver_version)) = line.split_once('\t') else { continue };
+        let gpu = DiagnosticGpu { model: model.to_string(), driver_version:driver_version.to_string() };
+        if valid_gpu(&gpu) && !gpu_list.iter().any(|x| x.model == gpu.model && x.driver_version == gpu.driver_version) {
+            gpu_list.push(gpu);
+        }
+    }
+    gpu_list
+}
+
+/// Only after the player starts recording. Query the two selected local GPU
+/// properties, never full CIM objects, identifiers, serials or driver paths.
+#[tauri::command]
+async fn diagnostic_environment() -> serde_json::Value {
+    let gpus: Vec<DiagnosticGpu> = tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(windows)]
+        {
+            let Some(base) = std::env::var_os("ProgramFiles") else { return vec![]; };
+            let pwsh = PathBuf::from(base).join("PowerShell/7/pwsh.exe");
+            if !pwsh.is_file() { return vec![]; }
+            let mut cmd = std::process::Command::new(pwsh);
+            cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+                "$ErrorActionPreference='Stop'; Get-CimInstance -ClassName Win32_VideoController -Property Name,DriverVersion -OperationTimeoutSec 5 | Select-Object -First 8 | ForEach-Object { if ($_.Name -match '^(NVIDIA |AMD |Intel\\(|Intel |ATI )[A-Za-z0-9 ()+._-]{1,72}$' -and $_.DriverVersion -match '^\\d+(\\.\\d+){1,4}$') { '{0}' -f ($_.Name + [char]9 + $_.DriverVersion) } }"])
+                .stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+            setup::quiet(&mut cmd);
+            if let Ok(out) = cmd.output() {
+                if out.status.success() && out.stdout.len() <= 2048 {
+                    return parse_diagnostic_gpus(&String::from_utf8_lossy(&out.stdout));
+                }
+            }
+        }
+        vec![]
+    }).await.unwrap_or_default();
+    serde_json::json!({"platform":std::env::consts::OS,"gpu_adapters":gpus})
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DiagnosticEvent {
+    #[serde(rename = "type")]
+    kind: String,
+    state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exit_code: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    crashed: Option<bool>,
+}
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DiagnosticReport {
+    schema_version: u32,
+    version: String,
+    revision: String,
+    platform: String,
+    gpu_driver_version: Option<String>,
+    gpu_adapters: Vec<DiagnosticGpu>,
+    gpu_adapter_source: String,
+    frame_time_ms: Option<f64>,
+    frame_time_source: Option<String>,
+    events: Vec<DiagnosticEvent>,
+    reproduction: String,
+    expected: String,
+}
+
+fn bounded_version(s: &str) -> bool {
+    let fields: Vec<_> = s.split('.').collect();
+    (2..=5).contains(&fields.len()) && fields.iter().all(|v| !v.is_empty() && v.len() <= 5 && v.bytes().all(|c| c.is_ascii_digit()))
+}
+
+fn valid_diagnostic(report: &DiagnosticReport) -> bool {
+    let ver = report.version.split_once("-rc.")
+        .map(|(v,rc)| bounded_version(v) && !rc.is_empty() && rc.len() <= 5 && rc.bytes().all(|x| x.is_ascii_digit()))
+        .unwrap_or_else(|| bounded_version(&report.version));
+    report.schema_version == 1 && (ver || report.version == "unknown") &&
+        (report.revision == "unknown" || ((7..=12).contains(&report.revision.len()) && report.revision.bytes().all(|x| x.is_ascii_hexdigit()))) &&
+        matches!(report.platform.as_str(), "windows" | "linux" | "macos" | "unknown") &&
+        report.gpu_driver_version.as_deref().map_or(true, bounded_version) &&
+        report.gpu_adapters.len() <= 8 && report.gpu_adapters.iter().all(valid_gpu) &&
+        report.gpu_adapter_source == (if report.gpu_adapters.is_empty() { "unknown" } else { "local_system_inventory" }) &&
+        report.frame_time_ms.map_or(report.frame_time_source.is_none(), |x| x.is_finite() && x > 0.0 && x <= 10000.0 && report.frame_time_source.as_deref() == Some("user_observed")) &&
+        report.reproduction.chars().count() <= 1200 && report.expected.chars().count() <= 1200 &&
+        report.events.len() <= 64 && report.events.iter().all(|e| match e.kind.as_str() {
+            "setup" => matches!(e.state.as_str(), "running" | "done" | "cancelled" | "error") &&
+                e.stage.as_deref().map_or(true, |s| matches!(s,"doctor"|"sources"|"runtime"|"ingest"|"lift"|"link"|"shaders"|"done")) &&
+                e.error_code.as_deref() == (e.state == "error").then_some("SETUP_FAILED") &&
+                e.exit_code.is_none() && e.crashed.is_none(),
+            "game" => matches!(e.state.as_str(), "running" | "exited") &&
+                e.stage.is_none() && e.error_code.is_none() &&
+                (e.state != "running" || (e.exit_code.is_none() && e.crashed.is_none())) &&
+                (e.state != "exited" || e.crashed.is_some()),
+            _ => false,
+        })
+}
+
+/// User-selected, new local file only. Never read files or return a path.
+#[tauri::command]
+async fn diagnostic_export(app: AppHandle, report: String) -> Result<bool, String> {
+    use std::io::Write;
+    if report.len() > 32 * 1024 { return Err("Invalid diagnostic report".into()); }
+    let parsed: DiagnosticReport = serde_json::from_str(&report).map_err(|_| "Invalid diagnostic report")?;
+    if !valid_diagnostic(&parsed) { return Err("Invalid diagnostic report".into()); }
+    let Some(file) = app.dialog().file()
+        .set_title("Export diagnostic report (local only)")
+        .set_file_name("xc3-diagnostic.json")
+        .add_filter("JSON report", &["json"])
+        .blocking_save_file()
+    else { return Ok(false); };
+    let path = file.into_path().map_err(|_| "Unsupported destination")?;
+    if path.extension().and_then(|s| s.to_str()) != Some("json") {
+        return Err("Only JSON report files are supported".into());
+    }
+    let mut output = fs::OpenOptions::new().write(true).create_new(true).open(path)
+        .map_err(|_| "Cannot create diagnostic report; existing files are never overwritten")?;
+    output.write_all(report.as_bytes()).map_err(|_| "Could not write report")?;
+    Ok(true)
+}
+
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let play_on_start = cfg!(windows) && play_on_start(&args);
@@ -1148,6 +1286,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            diagnostic_environment,
+            diagnostic_export,
             manage_library,
             updater::launcher_update,
             updater::open_stable_release,
@@ -1189,6 +1329,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diagnostic_gpu_projection_excludes_other_fields() {
+        let gpu = parse_diagnostic_gpus("NVIDIA GeForce RTX 5080\t32.0.15.1234\nNVIDIA GeForce RTX 5080\t32.0.15.1234\nC:\\Users\\Alice\t10.1\nToken\tghp_SECRET\nAMD Radeon Graphics\t31.0.1\n");
+        assert_eq!(gpu.len(), 2);
+        assert_eq!(gpu[0].model, "NVIDIA GeForce RTX 5080");
+        assert_eq!(gpu[1].driver_version, "31.0.1");
+        assert!(!serde_json::to_string(&gpu).unwrap().contains("Alice"));
+    }
 
     #[test]
     fn play_argument_starts_the_game_directly() {
