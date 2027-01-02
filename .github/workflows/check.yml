@@ -165,7 +165,7 @@ jobs:
 
   portable-shaders:
     name: Build and test standalone Windows shader tools
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/windows-validation' || startsWith(github.ref, 'refs/heads/feature/v0.'))
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/feature/windows-validation' || github.ref == 'refs/heads/feature/launcher-workspace' || startsWith(github.ref, 'refs/heads/feature/v0.'))
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
