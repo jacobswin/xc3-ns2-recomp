@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <mutex>
 #include <span>
+#include <string>
 #include <thread>
 #include <vector>
 #include <windows.h>
@@ -126,19 +127,36 @@ NXTEST(misc_aoc_base_id_and_empty_list) {
     services::profile_reload();
 }
 
-NXTEST(misc_aoc_skips_incompatible_v300_upgrade_pack_98) {
+NXTEST(misc_aoc_xc3_does_not_apply_foreign_upgrade_pack_exclusion) {
     nxsvc::Env env;
     config_clear();
-    char tmp[MAX_PATH];
-    GetTempPathA(MAX_PATH, tmp);
-    const std::filesystem::path dir = std::filesystem::path(tmp) / "nxrt_aoc_98_test";
+    // This runtime targets XC3. These directories are synthetic: index 98 is
+    // intentionally not a claim that such an XC3 DLC exists. It proves a
+    // foreign title's historical index-98 denylist must not filter a complete
+    // matching XC3 entry. The real XC3 DLC index 9 is included as a regression.
+    struct Fixture {
+        std::filesystem::path dir;
+        bool created = false;
+        ~Fixture() {
+            config_clear();
+            services::profile_reload();
+            std::error_code ec;
+            if (created) std::filesystem::remove_all(dir, ec);
+        }
+    } fixture{std::filesystem::temp_directory_path() /
+        ("nxrt_aoc_xc3_synthetic_" + std::to_string(GetCurrentProcessId()) +
+         "_" + std::to_string(GetTickCount64()))};
     std::error_code ec;
-    std::filesystem::remove_all(dir, ec);
-    std::filesystem::create_directories(dir / "0100ff500e34b001" / "romfs", ec);
-    std::filesystem::create_directories(dir / "0100ff500e34b062" / "romfs", ec);
-    std::filesystem::create_directories(dir / "0100ff500e34b063" / "romfs", ec);
-    config_set("process", "program_id", "0x0100FF500E34A000");
-    config_set("aoc", "dir", dir.string().c_str());
+    fixture.created = std::filesystem::create_directory(fixture.dir, ec);
+    REQUIRE(fixture.created);
+    std::filesystem::create_directories(fixture.dir / "010074f013263001" / "romfs");
+    std::filesystem::create_directories(fixture.dir / "010074f013263009" / "romfs");
+    std::filesystem::create_directories(fixture.dir / "010074f013263062" / "romfs");
+    std::filesystem::create_directories(fixture.dir / "010074f013263004");  // incomplete
+    std::filesystem::create_directories(fixture.dir / "0100ff500e34b062" / "romfs");  // foreign title
+    config_set("process", "program_id", "0x010074F013262000");
+    const auto utf8 = fixture.dir.u8string();
+    config_set("aoc", "dir", reinterpret_cast<const char*>(utf8.c_str()));
     config_set("aoc", "list", "1");
     services::profile_reload();
 
@@ -146,18 +164,15 @@ NXTEST(misc_aoc_skips_incompatible_v300_upgrade_pack_98) {
     REQUIRE(s.valid());
     nxsvc::Reply cnt = s.call(2, nxsvc::Args().with_pid());
     REQUIRE(cnt.ok());
-    CHECK_EQ(cnt.get<int32_t>(0), 2);
+    CHECK_EQ(cnt.get<int32_t>(0), 3);
 
     uint32_t listed[8]{};
     nxsvc::Reply lst = s.call(3, nxsvc::Args().u32(0).buf_b(listed, sizeof listed));
     REQUIRE(lst.ok());
-    CHECK_EQ(lst.get<int32_t>(0), 2);
+    CHECK_EQ(lst.get<int32_t>(0), 3);
     CHECK_EQ(listed[0], 1u);
-    CHECK_EQ(listed[1], 99u);
-
-    std::filesystem::remove_all(dir, ec);
-    config_clear();
-    services::profile_reload();
+    CHECK_EQ(listed[1], 9u);
+    CHECK_EQ(listed[2], 98u);
 }
 
 NXTEST(misc_aoc_skips_non_hex_unicode_entries_without_throwing) {

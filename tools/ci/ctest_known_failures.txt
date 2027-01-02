@@ -1,6 +1,5 @@
 # These groups run separately with diagnostics on Windows CI. Promote a group to mandatory by removing it here.
 # svc_am, svc_common and svc_settings passed on Windows run 52877785287 and are mandatory again.
-svc_misc
 gfx_overlay
 gfx_pacing
 gfx_present
@@ -9,7 +8,7 @@ gfx_nvn_scene_state
 gfx_nvn_scene_texture
 # CPU-only ASTC tests now run in the mandatory suite. texgpu still needs a Vulkan device.
 gfx_nvn_texgpu
-# These need a Vulkan device and a runner has no GPU (seen on the run of 2026-12-11). They pass on a PC with a GPU.
+# These require a Vulkan loader/device; the hosted runner has no loader (observed 2027-01-02). Real GPU acceptance remains separate.
 gfx_device
 gfx_scene
 gfx_nvn_dlss
