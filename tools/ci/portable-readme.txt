@@ -22,3 +22,5 @@ Run xc3-launcher.exe and select your own unencrypted NS2 Edition 3.0.0 .nup or u
 The program and data add-on 9 are required. DLC 1–4 is optional. Setup runs locally using the included tools.
 Allow about 60 GB free space and 16 GB RAM. Use a current Vulkan 1.3 driver. Press Play once Setup finishes.
 Keep your original installation separate. Do not share game data, generated code, shaders, saves or raw logs.
+
+Existing manifested installation: see INCREMENTAL-UPDATE.md before using Update-XC3.ps1.
