@@ -42,9 +42,19 @@ if (!(Test-Path "$env:SystemRoot/System32/vulkan-1.dll")) {
     $package = Start-Process -Wait -PassThru -FilePath $runtime -ArgumentList '/S'
     if ($package.ExitCode) {throw "Vulkan loader install failed with $($package.ExitCode)"}
 }
+# The SDK can name this tool vulkaninfoSDK.exe. The runtime separately
+# provides vulkaninfo.exe under System32. Do not use an arbitrary PATH entry.
+$sdkBin = Join-Path $sdk 'Bin'
+$probe = @("$sdkBin/vulkaninfoSDK.exe", "$sdkBin/vulkaninfo.exe", "$env:SystemRoot/System32/vulkaninfo.exe") |
+    Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (!$probe -or !(Test-Path -LiteralPath "$sdkBin/VkLayer_khronos_validation.json" -PathType Leaf)) {
+    Get-ChildItem -LiteralPath $sdk -Recurse -Include 'vulkaninfo*.exe','VkLayer_khronos_validation.json' |
+        Select-Object -ExpandProperty FullName
+    throw 'Missing x64 Vulkan tools or validation layer after SDK installation.'
+}
 $env:VK_DRIVER_FILES = $icd
-$env:VK_LAYER_PATH = Join-Path $sdk 'Bin'
-$summary = & "$sdk/Bin/vulkaninfo.exe" --summary 2>&1 | Out-String
+$env:VK_LAYER_PATH = $sdkBin
+$summary = & $probe --summary 2>&1 | Out-String
 $summary
 if ($LASTEXITCODE -ne 0 -or $summary -notmatch 'llvmpipe' -or $summary -notmatch 'VK_LAYER_KHRONOS_validation') {
     throw 'Vulkan preflight requires Lavapipe and the Khronos validation layer.'
